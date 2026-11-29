@@ -58,7 +58,6 @@ frontend/     # React
 backend/      # FastAPI
 ml/           # NLI 및 추천 알고리즘
 data/         # 데이터 수집 및 전처리
-database/     # DB 스키마
 docs/         # 프로젝트 문서
 .github/      # 협업 템플릿
 ```
