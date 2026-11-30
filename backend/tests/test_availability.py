@@ -187,5 +187,150 @@ class AvailabilityTests(unittest.TestCase):
         self.assertIn("availability_source", result)
 
 
+class AvailabilityOptimizationTests(unittest.TestCase):
+
+    def test_same_context_reuses_daily_results(self):
+        """동일 분석 요청 내부에서는 중복 조회하지 않는다."""
+
+        context = a.AvailabilityContext()
+
+        with patch.object(
+            a, "get_shareit_schedule_support",
+            return_value=True,
+        ) as support, patch.object(
+            a, "get_shareit_timelines",
+            return_value=[{"sale": True}],
+        ) as daily, patch.object(a.time, "sleep"):
+
+            first = a.filter_spaces_by_period(
+                frame([1, 2]),
+                "2026-11-19",
+                "2026-11-21",
+                context=context,
+            )
+
+            second = a.filter_spaces_by_period(
+                frame([1, 2]),
+                "2026-11-19",
+                "2026-11-21",
+                context=context,
+            )
+
+        self.assertEqual(support.call_count, 2)
+        self.assertEqual(daily.call_count, 6)
+
+        pd.testing.assert_frame_equal(first, second)
+
+    def test_separate_requests_fetch_fresh_availability(self):
+        """서로 다른 추천 요청에서는 예약 정보를 새로 조회한다."""
+
+        with patch.object(
+            a, "get_shareit_schedule_support",
+            return_value=True,
+        ) as support, patch.object(
+            a, "get_shareit_timelines",
+            side_effect=[
+                [{"sale": True}],
+                [{"sale": False}],
+            ],
+        ) as daily, patch.object(a.time, "sleep"):
+
+            first = a.filter_spaces_by_period(
+                frame([1]),
+                "2026-11-19",
+                "2026-11-19",
+            )
+
+            second = a.filter_spaces_by_period(
+                frame([1]),
+                "2026-11-19",
+                "2026-11-19",
+            )
+
+        self.assertEqual(support.call_count, 2)
+        self.assertEqual(daily.call_count, 2)
+
+        self.assertEqual(len(first), 1)
+        self.assertTrue(second.empty)
+
+    def test_overlapping_dates_only_fetch_new_dates(self):
+        """운영 기간 변경 시 아직 조회하지 않은 날짜만 추가 조회한다."""
+
+        context = a.AvailabilityContext()
+
+        with patch.object(
+            a, "get_shareit_schedule_support",
+            return_value=True,
+        ) as support, patch.object(
+            a, "get_shareit_timelines",
+            return_value=[{"sale": True}],
+        ) as daily, patch.object(a.time, "sleep"):
+
+            a.filter_spaces_by_period(
+                frame([1]),
+                "2026-11-19",
+                "2026-11-21",
+                context=context,
+            )
+
+            result = a.filter_spaces_by_period(
+                frame([1]),
+                "2026-11-20",
+                "2026-11-23",
+                context=context,
+            )
+
+        self.assertEqual(support.call_count, 1)
+        self.assertEqual(daily.call_count, 5)
+
+        self.assertEqual(
+            [call.args[1] for call in daily.call_args_list],
+            [
+                "2026-11-19",
+                "2026-11-20",
+                "2026-11-21",
+                "2026-11-22",
+                "2026-11-23",
+            ],
+        )
+
+        self.assertEqual(
+            result.availability_status.tolist(),
+            ["api_slots_available"],
+        )
+
+    def test_http_sessions_are_reused(self):
+        """같은 스레드에서 HTTP 세션을 재사용한다."""
+
+        def support(sid):
+            a._get_session()
+            return False
+
+        with patch.object(
+            a.requests, "Session",
+            side_effect=lambda **kwargs: Mock(),
+        ) as session_factory, patch.object(
+            a, "get_shareit_schedule_support",
+            side_effect=support,
+        ):
+
+            result = a.filter_spaces_by_period(
+                frame(range(12)),
+                "2026-11-19",
+                "2026-11-21",
+            )
+
+        self.assertEqual(len(result), 12)
+
+        self.assertGreaterEqual(
+            session_factory.call_count, 1
+        )
+
+        self.assertLessEqual(
+            session_factory.call_count,
+            a.MAX_CONCURRENT_SPACES,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
