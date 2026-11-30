@@ -10,7 +10,10 @@ from app.api.recommendations import run_recommendation
 from app.schemas.recommendation import RecommendationRequest
 from app.services.data_loader import load_spaces
 from app.services.hard_filter import apply_hard_filters
-from app.services.availability import filter_spaces_by_period
+from app.services.availability import (
+    AvailabilityContext,
+    filter_spaces_by_period,
+)
 from app.services.recommendation_store import get_recommendation, save_recommendation
 
 FACTOR_LABELS = {
@@ -28,19 +31,30 @@ HARD_LABELS = {
 }
 
 
-def _candidate_ids(spaces, hard: dict) -> set[str]:
-    """Use EXACT same exclusion stages as run_recommendation."""
+def _candidate_ids(
+    spaces,
+    hard: dict,
+    *,
+    context: AvailabilityContext | None = None,
+) -> set[str]:
+    """기존 추천과 동일한 Hard Filter 적용."""
+
     filtered = apply_hard_filters(
         spaces,
         budget_max=hard['max_budget_krw'],
         regions=hard['region_ids'],
     )
+
     filtered = filter_spaces_by_period(
         spaces=filtered,
         start_date=str(hard['start_date']),
         end_date=str(hard['end_date']),
+        context=context,
     )
-    return {str(x) for x in filtered['seq'].tolist()}
+
+    return {
+        str(x) for x in filtered['seq'].tolist()
+    }
 
 
 def _changed_conditions(before_hard, after_hard, before_soft, after_soft):
@@ -79,8 +93,19 @@ def _changed_conditions(before_hard, after_hard, before_soft, after_soft):
     return changes
 
 
-def _factor_impacts(spaces, base_hard, next_hard, before_ids):
-    """Single-factor counterfactual: hold every other filter at baseline."""
+def _factor_impacts(
+    spaces,
+    base_hard,
+    next_hard,
+    before_ids,
+    *,
+    context: AvailabilityContext | None = None,
+):
+    """
+    기준 조건에서 하나의 조건만 변경하여
+    각 Hard Filter의 후보 수 변화 분석.
+    """
+
     specs = (
         ('max_budget_krw', ('max_budget_krw',)),
         ('region_ids', ('region_ids',)),
@@ -97,6 +122,7 @@ def _factor_impacts(spaces, base_hard, next_hard, before_ids):
 
         if not changed:
             delta = 0
+
         else:
             trial = deepcopy(base_hard)
 
@@ -104,7 +130,13 @@ def _factor_impacts(spaces, base_hard, next_hard, before_ids):
                 trial[f] = next_hard[f]
 
             delta = (
-                len(_candidate_ids(spaces, trial))
+                len(
+                    _candidate_ids(
+                        spaces,
+                        trial,
+                        context=context,
+                    )
+                )
                 - len(before_ids)
             )
 
@@ -312,9 +344,15 @@ def analyze_what_if(request):
         'soft_filters': next_soft,
     })
 
-    # 4. 기존 추천 엔진 재실행
-    updated = run_recommendation(new_request)
+    # 4. What-if 요청 전용 실시간 예약 조회 컨텍스트
+    availability_context = AvailabilityContext()
 
+    # 기존 추천 엔진 재실행
+    updated = run_recommendation(
+        new_request,
+        availability_context=availability_context,
+    )
+    
     # 변경된 추천 결과도 저장
     save_recommendation(updated)
 
@@ -362,18 +400,40 @@ def analyze_what_if(request):
         })
 
     # 7. Hard Filter별 후보 수 변화 분석
-    spaces = load_spaces()
+    # 실제 후보 제외에 영향을 주는 조건의 변경 여부
+    hard_changed = any(
+        base_hard.get(key) != next_hard.get(key)
+        for key in (
+            "max_budget_krw",
+            "region_ids",
+            "start_date",
+            "end_date",
+        )
+            )
 
-    baseline_ids = _candidate_ids(
-        spaces,
-        base_hard,
-    )
+    if hard_changed:
+        # Hard Filter 변경 시 기존 조건도 현재 시점에서 확인
+        spaces = load_spaces()
 
+        baseline_ids = _candidate_ids(
+            spaces,
+            base_hard,
+            context=availability_context,
+        )
+
+    else:
+        # Hard Filter 변경이 없다면
+        # 조건별 영향도는 모두 0이므로 재조회 불필요
+        spaces = None
+        baseline_ids = before_ids
+
+    # 동일 What-if 요청 내 실시간 조회 결과를 공동 활용
     impacts = _factor_impacts(
         spaces,
         base_hard,
         next_hard,
         baseline_ids,
+        context=availability_context,
     )
 
     # 8. 공간별 적합도·가중 기여도 분석

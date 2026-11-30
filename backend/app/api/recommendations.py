@@ -8,7 +8,10 @@ from fastapi.concurrency import run_in_threadpool
 from app.schemas.recommendation import RecommendationRequest
 from app.services.data_loader import load_spaces
 from app.services.hard_filter import apply_hard_filters
-from app.services.availability import filter_spaces_by_period
+from app.services.availability import (
+    AvailabilityContext,
+    filter_spaces_by_period,
+)
 from app.services.recommendation_service import calculate_soft_scores
 from app.services.recommendation_store import save_recommendation
 
@@ -24,7 +27,11 @@ router = APIRouter(
 )
 
 
-def run_recommendation(request: RecommendationRequest):
+def run_recommendation(
+    request: RecommendationRequest,
+    *,
+    availability_context: AvailabilityContext | None = None,
+):
 
     hard = request.hard_filters
     soft = request.soft_filters
@@ -43,9 +50,10 @@ def run_recommendation(request: RecommendationRequest):
 
     # 3. Hard Filter - 운영 기간
     candidates = filter_spaces_by_period(
-        spaces=candidates,
-        start_date=hard.start_date.isoformat(),
-        end_date=hard.end_date.isoformat(),
+    spaces=candidates,
+    start_date=hard.start_date.isoformat(),
+    end_date=hard.end_date.isoformat(),
+    context=availability_context,
     )
 
     # 4. 사용자가 선택한 Soft Filter만 점수 계산
