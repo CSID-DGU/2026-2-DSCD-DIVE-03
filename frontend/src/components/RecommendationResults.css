@@ -379,3 +379,328 @@
     flex: 1 1 100%;
   }
 }
+
+
+/* ============================================================
+   Issue #70 - 추천 결과 화면 글자 크기 및 가독성 개선
+   기존 디자인, 색상, 레이아웃 유지
+   ============================================================ */
+
+/* 1. 상단 제목 및 버튼 */
+.result-kicker {
+  font-size: 13px;
+}
+
+.result-topline p {
+  font-size: 14px;
+}
+
+.result-top-actions button {
+  font-size: 13px;
+}
+
+.result-demo-alert {
+  font-size: 13px;
+}
+
+.result-demo-alert > strong {
+  font-size: 12px;
+}
+
+
+/* 2. 추천 조건 및 결과 요약 */
+.result-summary-strip span {
+  font-size: 13px;
+}
+
+.result-summary-strip strong {
+  font-size: 28px;
+}
+
+.result-summary-strip strong small {
+  font-size: 14px;
+}
+
+.result-summary-strip strong.result-summary-regions,
+.result-summary-strip strong.result-summary-budget {
+  font-size: 16px;
+}
+
+.result-filter-tags span {
+  font-size: 12px;
+}
+
+
+/* 3. 추천 목록 및 지도 영역 제목 */
+.result-panel-head h2 {
+  font-size: 18px;
+}
+
+.result-panel-head small {
+  font-size: 13px;
+}
+
+.result-panel-head button {
+  font-size: 13px;
+}
+
+.result-map-label {
+  font-size: 12px;
+}
+
+
+/* 4. 추천 공간 목록 카드 */
+.result-rank {
+  font-size: 12px;
+}
+
+.result-card-score {
+  font-size: 16px;
+}
+
+.result-card-name {
+  font-size: 15px;
+}
+
+.result-card-address {
+  font-size: 13px;
+}
+
+.result-card-meta {
+  font-size: 13px;
+}
+
+.result-card-actions button {
+  font-size: 13px;
+}
+
+.result-image-placeholder small {
+  font-size: 12px;
+}
+
+
+/* 5. 지도 하단 선택 공간 정보 */
+.result-map-selected strong {
+  font-size: 14px;
+}
+
+.result-map-selected small {
+  font-size: 13px;
+}
+
+.result-map-selected > span:last-child {
+  font-size: 15px;
+}
+
+.result-map-caption {
+  font-size: 12px;
+}
+
+.result-map-fallback-notice {
+  font-size: 13px;
+}
+
+
+/* 6. 선택한 공간 상세 정보 */
+.result-detail-eyebrow {
+  font-size: 13px;
+}
+
+.result-detail-rank {
+  font-size: 12px;
+}
+
+.result-detail-name {
+  font-size: 20px;
+}
+
+.result-detail-location {
+  font-size: 13px;
+}
+
+.result-detail-facts small {
+  font-size: 12px;
+}
+
+.result-detail-facts strong {
+  font-size: 14px;
+}
+
+
+/* 7. 종합 추천 점수 */
+.result-score-circle strong {
+  font-size: 26px;
+}
+
+.result-score-circle small {
+  font-size: 12px;
+}
+
+.result-detail-score > div:last-child strong {
+  font-size: 16px;
+}
+
+.result-detail-score p {
+  font-size: 13px;
+}
+
+.result-detail-score > div:last-child small {
+  font-size: 12px;
+}
+
+
+/* 8. 항목별 평가 점수 */
+.result-detail-section-title h3 {
+  font-size: 17px;
+}
+
+.result-detail-section-title span {
+  font-size: 12px;
+}
+
+.result-factor-top {
+  font-size: 14px;
+}
+
+.result-factor-top span {
+  font-size: 14px;
+}
+
+.result-factor-foot {
+  font-size: 12px;
+}
+
+
+/* 9. 추천 근거 및 공간 비교 버튼 */
+.result-ai-summary span {
+  font-size: 14px;
+}
+
+.result-ai-summary p {
+  font-size: 13px;
+}
+
+.result-detail-links a {
+  font-size: 14px;
+}
+
+.result-detail-compare {
+  font-size: 14px;
+}
+
+
+/* 10. 하단 공간별 장단점 비교 */
+.result-compare-title strong {
+  font-size: 15px;
+}
+
+.result-compare-title small {
+  font-size: 13px;
+}
+
+.result-compare-chips > button,
+.result-compare-chips > span {
+  font-size: 13px;
+}
+
+.result-compare-start {
+  font-size: 14px;
+}
+
+.result-compare-notice {
+  font-size: 13px;
+}
+
+
+/* 11. 조건 변경 시뮬레이션 */
+.result-top-actions .result-whatif-start,
+.result-empty-actions .result-whatif-start {
+  font-size: 13px;
+}
+
+.result-whatif-cta strong {
+  font-size: 16px;
+}
+
+.result-whatif-cta p {
+  font-size: 13px;
+}
+
+.result-whatif-cta button {
+  font-size: 14px;
+}
+
+
+/* 12. 전체 공간 보기 모달 */
+.result-modal-top h2 {
+  font-size: 23px;
+}
+
+.result-modal-search {
+  font-size: 14px;
+}
+
+.result-modal-space > div:nth-child(2) small {
+  font-size: 12px;
+}
+
+.result-modal-space > div:nth-child(2) strong {
+  font-size: 15px;
+}
+
+.result-modal-space > div:nth-child(2) span {
+  font-size: 13px;
+}
+
+.result-modal-space > button {
+  font-size: 13px;
+}
+
+.result-modal-bottom {
+  font-size: 13px;
+}
+
+.result-modal-bottom button {
+  font-size: 13px;
+}
+
+
+/* 13. 빈 결과 및 로딩 안내 */
+.result-empty h2 {
+  font-size: 23px;
+}
+
+.result-empty p {
+  font-size: 14px;
+}
+
+
+/* 14. 모바일 화면 글자 크기 유지 및 조정 */
+@media (max-width: 600px) {
+  .result-summary-strip strong {
+    font-size: 22px;
+  }
+
+  .result-summary-strip strong.result-summary-regions,
+  .result-summary-strip strong.result-summary-budget {
+    font-size: 14px;
+  }
+
+  .result-card-name {
+    font-size: 14px;
+  }
+
+  .result-card-address,
+  .result-card-meta {
+    font-size: 12px;
+  }
+
+  .result-top-actions button {
+    font-size: 12px;
+  }
+}
+
+/* 추천 결과 화면 전체 축소 */
+.page-content:has(.result-page) {
+  zoom: 0.8;
+}

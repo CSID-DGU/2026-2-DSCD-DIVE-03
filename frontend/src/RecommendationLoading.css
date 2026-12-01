@@ -1,0 +1,40 @@
+/* POPCAST 추천 대기 화면 및 벤치마크 알림 전용. 기존 CSS는 변경하지 않습니다. */
+.rec-wait-card { box-sizing: border-box; max-width: 860px; margin: 32px auto; padding: 48px 36px; background: #fff; border: 1px solid #e3e5ef; border-radius: 22px; text-align: center; color: #26344b; box-shadow: 0 12px 36px rgba(38,52,75,.05); }
+.rec-wait-card *, .rec-job-toast * { box-sizing: border-box; }
+.rec-wait-animation { width: 114px; height: 114px; position: relative; display: grid; place-items: center; margin: 0 auto 25px; }
+.rec-wait-ring { position: absolute; inset: 0; border: 5px solid #eeebff; border-top-color: #6861ed; border-right-color: #a69df8; border-radius: 50%; animation: rec-wait-spin 1.6s linear infinite; }
+.rec-wait-core { width: 73px; height: 73px; display: grid; place-items: center; background: #f0edff; color: #6861ed; border-radius: 23px; animation: rec-wait-pulse 2.6s ease-in-out infinite; }
+@keyframes rec-wait-spin { to { transform: rotate(360deg); } }
+@keyframes rec-wait-pulse { 50% { transform: scale(1.07); } }
+.rec-wait-eyebrow { color: #6861ed; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
+.rec-wait-card h1 { margin: 12px 0 10px; font-size: clamp(22px, 3vw, 32px); line-height: 1.35; color: #17233c; }
+.rec-wait-card p { margin: 0; font-size: 15px; line-height: 1.7; color: #64748b; overflow-wrap: anywhere; }
+.rec-wait-info { max-width: 520px; margin: 26px auto 30px; padding: 20px; background: #f7f6ff; border: 1px solid #eae7fc; border-radius: 14px; }
+.rec-wait-info strong { display: flex; align-items: center; justify-content: center; gap: 9px; color: #625ceb; font-size: 15px; }
+.rec-wait-info p { margin: 8px 0; font-size: 14px; }
+.rec-wait-card small { display: block; font-size: 13px; line-height: 1.6; color: #64748b; }
+.rec-wait-mini-spin { flex: 0 0 auto; display: inline-block; width: 16px; height: 16px; border: 2px solid #ded9ff; border-top-color: #6861ed; border-radius: 50%; animation: rec-wait-spin .9s linear infinite; }
+.rec-wait-discover { max-width: 570px; margin: 0 auto; padding: 23px; border: 1px solid #e4e0fc; background: #faf9ff; border-radius: 16px; }
+.rec-wait-discover-head { display: flex; gap: 14px; align-items: center; text-align: left; margin-bottom: 17px; }
+.rec-wait-chart { flex: 0 0 53px; width: 53px; height: 53px; display: grid; place-items: center; color: #6861ed; background: #eeebff; border-radius: 13px; }
+.rec-wait-discover h2 { margin: 0 0 6px; font-size: 18px; line-height: 1.45; color: #26344b; }
+.rec-wait-discover p { font-size: 14px; }
+.rec-wait-primary, .rec-wait-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #6861ed; border-radius: 9px; padding: 12px 18px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; line-height: 1.45; }
+.rec-wait-primary { background: #6861ed; color: #fff; }
+.rec-wait-primary:hover { background: #554dd6; }
+.rec-wait-secondary { background: #fff; color: #625ceb; }
+.rec-wait-discover > button { width: 100%; margin-bottom: 10px; }
+.rec-wait-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.rec-wait-error-icon { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: #fff1f2; color: #be123c; font-size: 26px; font-weight: 700; margin: 0 auto 18px; }
+.rec-job-nav { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; background: #f0edff; color: #554dd6; border: 1px solid #e5dfff; border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.rec-job-toast { position: fixed; right: 24px; bottom: 24px; z-index: 1000; width: min(420px, calc(100vw - 32px)); box-sizing: border-box; display: flex; align-items: flex-start; gap: 12px; padding: 20px; background: #fff; color: #26344b; border: 1px solid #e1dcfb; border-radius: 16px; box-shadow: 0 12px 44px rgba(38,52,75,.18); animation: rec-job-enter .24s ease-out; }
+@keyframes rec-job-enter { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+.rec-job-icon { flex: 0 0 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #f0edff; color: #6861ed; font-weight: 800; }
+.rec-job-copy { flex: 1; min-width: 0; }
+.rec-job-copy strong { font-size: 15px; line-height: 1.5; }
+.rec-job-copy p { font-size: 13px; margin: 5px 0 0; color: #64748b; line-height: 1.6; overflow-wrap: anywhere; }
+.rec-job-copy button { margin-top: 12px; width: 100%; }
+.rec-job-close { flex: 0 0 22px; border: 0; background: transparent; color: #64748b; font-size: 23px; line-height: 1; cursor: pointer; padding: 0; }
+.rec-wait-primary:focus-visible, .rec-wait-secondary:focus-visible, .rec-job-nav:focus-visible, .rec-job-close:focus-visible { outline: 3px solid #a69df8; outline-offset: 3px; }
+@media (max-width: 740px) { .rec-wait-card { margin: 15px auto; padding: 28px 16px; } .rec-wait-discover { padding: 16px; } .rec-wait-discover-head { gap: 10px; } .rec-wait-discover h2 { font-size: 16px; } .rec-job-toast { right: 16px; bottom: 16px; } .rec-job-nav { display: none; } }
+@media (prefers-reduced-motion: reduce) { .rec-wait-ring, .rec-wait-core, .rec-wait-mini-spin, .rec-job-toast { animation: none; } }

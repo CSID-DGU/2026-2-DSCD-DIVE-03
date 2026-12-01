@@ -1443,3 +1443,376 @@
   line-break: strict;
   line-height: 1.75;
 }
+
+/* ============================================================
+   Issue #70 - 조건 변경 시뮬레이션 화면 가독성 개선
+   RecommendationResults / TradeOffAnalysis 글자 크기 통일
+   ============================================================ */
+
+/* 1. 페이지 상단 */
+
+.whatif-page {
+  font-size: 14px;
+}
+
+.whatif-kicker {
+  font-size: 13px;
+}
+
+.whatif-topline p {
+  font-size: 14px;
+}
+
+.whatif-back {
+  font-size: 14px;
+}
+
+.whatif-demo-note {
+  font-size: 13px;
+}
+
+.whatif-demo-note b {
+  font-size: 12px;
+}
+
+
+/* 2. 패널 제목 및 설명 */
+
+.whatif-step-dot {
+  font-size: 15px;
+}
+
+.whatif-section-heading h2 {
+  font-size: 19px;
+}
+
+.whatif-section-heading p {
+  font-size: 13px;
+}
+
+.whatif-panel h3 {
+  font-size: 16px;
+}
+
+
+/* 3. 출점 조건 입력 */
+
+.whatif-field > span {
+  font-size: 14px;
+}
+
+.whatif-field > span small {
+  font-size: 12px;
+}
+
+.whatif-field > input,
+.whatif-field > select,
+.whatif-field-pair input,
+.whatif-disclosure {
+  font-size: 14px;
+}
+
+.whatif-field-pair small {
+  font-size: 12px;
+}
+
+.whatif-check-grid label {
+  font-size: 13px;
+}
+
+.whatif-disclosure summary {
+  font-size: 13px;
+}
+
+.whatif-input-note,
+.whatif-subnote {
+  font-size: 13px;
+}
+
+
+/* 4. 평가 기준 및 중요도 변경 */
+
+.whatif-tabs button {
+  font-size: 14px;
+}
+
+.whatif-priority-row > label {
+  font-size: 14px;
+}
+
+.whatif-priority-row > small {
+  font-size: 12px;
+}
+
+.whatif-priority-controls button {
+  font-size: 14px;
+}
+
+.whatif-priority-controls select {
+  font-size: 13px;
+}
+
+.whatif-priority-instructions {
+  font-size: 13px;
+}
+
+
+/* 5. 동종 팝업 개최 이력 */
+
+.whatif-popup-history-title strong {
+  font-size: 14px;
+}
+
+.whatif-popup-history-title span {
+  font-size: 12px;
+}
+
+.whatif-popup-history-select {
+  font-size: 13px;
+}
+
+.whatif-popup-history-help {
+  font-size: 13px;
+}
+
+
+/* 6. 분석 및 결과 적용 버튼 */
+
+.whatif-reset,
+.whatif-primary {
+  font-size: 14px;
+}
+
+.whatif-error {
+  font-size: 13px;
+}
+
+
+/* 7. 현재 추천 공간 수 및 변경 전후 비교 */
+
+.whatif-candidate-summary > span {
+  font-size: 14px;
+}
+
+.whatif-candidate-summary b {
+  font-size: 26px;
+}
+
+.whatif-candidate-summary strong {
+  font-size: 30px;
+}
+
+.whatif-candidate-summary > div span {
+  font-size: 16px;
+}
+
+.whatif-candidate-summary small {
+  font-size: 13px;
+}
+
+
+/* 8. 추천 순위 상위 5개 공간 */
+
+.whatif-space-image {
+  font-size: 12px;
+}
+
+.whatif-space-info > strong {
+  font-size: 15px;
+}
+
+.whatif-space-info > small {
+  font-size: 13px;
+}
+
+.whatif-space-deltas {
+  font-size: 13px;
+}
+
+.whatif-space-status {
+  font-size: 12px;
+}
+
+
+/* 9. 로딩 및 빈 결과 안내 */
+
+.whatif-waiting strong {
+  font-size: 16px;
+}
+
+.whatif-waiting p {
+  font-size: 14px;
+}
+
+.whatif-zero {
+  font-size: 14px;
+}
+
+.whatif-muted {
+  font-size: 13px;
+}
+
+
+/* 10. 변경된 조건 정보 */
+
+.whatif-change-line span {
+  font-size: 13px;
+}
+
+.whatif-change-line strong {
+  font-size: 14px;
+}
+
+
+/* 11. 전체 변화 요약 및 AI 분석 */
+
+.whatif-summary-card b {
+  font-size: 15px;
+}
+
+.whatif-summary-card p {
+  font-size: 15px;
+}
+
+
+/* 12. 출점 조건별 추천 공간 수 변화 */
+
+.whatif-impact-row strong {
+  font-size: 14px;
+}
+
+.whatif-impact-row b {
+  font-size: 13px;
+}
+
+.whatif-diverging-heading strong {
+  font-size: 14px;
+}
+
+.whatif-diverging-heading span {
+  font-size: 13px;
+}
+
+.whatif-diverging-note {
+  font-size: 13px;
+}
+
+.whatif-diverging-axis {
+  font-size: 12px;
+}
+
+.whatif-hard-filter-note {
+  font-size: 13px;
+}
+
+
+/* 13. 선택한 공간 정보 */
+
+.whatif-selected-heading strong {
+  font-size: 16px;
+}
+
+.whatif-selected-heading small {
+  font-size: 13px;
+}
+
+.whatif-selected-status {
+  font-size: 12px;
+}
+
+
+/* 14. 평가 점수 및 반영 점수 탭 */
+
+.whatif-metric-tabs button {
+  font-size: 14px;
+}
+
+.whatif-chart-legend span {
+  font-size: 13px;
+}
+
+
+/* 15. 항목별 점수 변화 그래프 */
+
+.whatif-factor-title strong {
+  font-size: 14px;
+}
+
+.whatif-factor-title b {
+  font-size: 13px;
+}
+
+.whatif-factor-bar-row > span {
+  font-size: 12px;
+}
+
+.whatif-factor-bar-row > b {
+  font-size: 13px;
+}
+
+
+/* 16. 후보 평균 대비 장단점 */
+
+.whatif-insight strong {
+  font-size: 14px;
+}
+
+.whatif-insight p {
+  font-size: 14px;
+}
+
+
+/* 17. 추가 안내 */
+
+.whatif-warning {
+  font-size: 13px;
+}
+
+
+/* 18. 모바일 화면 글자 크기 조정 */
+
+@media (max-width: 740px) {
+
+  .whatif-section-heading h2 {
+    font-size: 18px;
+  }
+
+  .whatif-panel h3 {
+    font-size: 15px;
+  }
+
+  .whatif-space-info > strong {
+    font-size: 14px;
+  }
+
+  .whatif-space-info > small {
+    font-size: 12px;
+  }
+
+  .whatif-candidate-summary b {
+    font-size: 23px;
+  }
+
+  .whatif-candidate-summary strong {
+    font-size: 27px;
+  }
+
+  .whatif-factor-bar-row > span,
+  .whatif-factor-bar-row > b {
+    font-size: 11px;
+  }
+
+  .whatif-summary-card p {
+    font-size: 14px;
+  }
+
+  .whatif-metric-tabs button,
+  .whatif-tabs button {
+    font-size: 13px;
+  }
+}
+
+/* 조건 변경 시뮬레이션 화면 전체 축소 */
+.page-content.page-content-whatif {
+  zoom: 0.8;
+}
