@@ -342,10 +342,13 @@ def generate_whatif_explanation(
         max_retries=1,
     )
 
+    model = os.getenv("POPCAST_WHATIF_LLM_MODEL", "gpt-6-luna")
+    generation_options = {}
+    if model == "gpt-6-luna":
+        generation_options["reasoning"] = {"effort": "none"}
+
     response = client.responses.create(
-        model=os.getenv(
-            "POPCAST_WHATIF_LLM_MODEL", "gpt-4o"
-        ),
+        model=model,
         instructions=SYSTEM_PROMPT,
         input=(
             instruction
@@ -359,6 +362,7 @@ def generate_whatif_explanation(
         ),
         max_output_tokens=1100,
         temperature=0.2,
+        **generation_options,
     )
 
     summary = response.output_text.strip()
