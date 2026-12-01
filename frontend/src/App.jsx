@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import './App.css';
 import './RecommendationLoading.css';
 import { createRecommendation } from './services/recommendations';
@@ -8,6 +8,8 @@ import WhatIfAnalysis from './components/WhatIfAnalysis';
 import TradeOffAnalysis from './components/TradeOffAnalysis';
 import BenchmarkOverview from './pages/BenchmarkOverview';
 import BenchmarkDistrict from './pages/BenchmarkDistrict';
+
+const TutorialPage = lazy(() => import('./pages/TutorialPage'));
 
 // 최종 CSV 확인(2026-11-06): 공간 983개 / 팝업 6,383개.
 // region_ids와 category_id에는 임시 영문 ID 대신 CSV의 실제 한글 분류값을 저장합니다.
@@ -907,6 +909,7 @@ function App() {
           <nav className="top-nav" aria-label="상단 메뉴">
             <button type="button" className={`nav-link ${activeSection === 'recommendation' ? 'is-current' : ''}`} onClick={openRecommendation}>공간 추천</button>
             <button type="button" className={`nav-link ${activeSection === 'benchmark' ? 'is-current' : ''}`} onClick={() => { setActiveSection('benchmark'); setBenchmarkPage('overview'); }}>팝업 벤치마크</button>
+            <button type="button" className={`nav-link ${activeSection === 'tutorial' ? 'is-current' : ''}`} aria-current={activeSection === 'tutorial' ? 'page' : undefined} onClick={() => { setActiveSection('tutorial'); window.scrollTo(0, 0); }}>튜토리얼</button>
           </nav>
           {activeSection === 'benchmark' && currentStep === 3 && recommendationStatus !== 'idle' && (
             <button type="button" className="rec-job-nav" onClick={openRecommendation}>
@@ -917,7 +920,11 @@ function App() {
         </div>
       </header>
 
-      {activeSection === 'benchmark' ? (
+      {activeSection === 'tutorial' ? (
+        <Suspense fallback={<p role="status">튜토리얼을 불러오고 있어요.</p>}>
+          <TutorialPage onOpenRecommendation={() => { openRecommendation(); window.scrollTo(0, 0); }} />
+        </Suspense>
+      ) : activeSection === 'benchmark' ? (
         <main className="benchmark-page-content">
           {benchmarkPage === 'overview' ? (
             <BenchmarkOverview

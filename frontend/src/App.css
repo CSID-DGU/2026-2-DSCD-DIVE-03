@@ -316,3 +316,8 @@ h1, h2, h3, p { margin-top: 0; }
     font-size: 11px;
   }
 }
+
+@media (max-width: 380px) {
+  .topbar-inner { padding: 0 12px; gap: 12px; }
+  .top-nav { gap: 10px; white-space: nowrap; }
+}
