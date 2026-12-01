@@ -72,6 +72,16 @@ const formatDelta = (value) =>
 const fmt = (value) =>
   value == null ? 'N/A' : Number(value).toFixed(1);
 
+// 화면 표시용 표현만 변환하며 API 응답과 구조화된 분석 키는 유지합니다.
+const friendlyNarrative = (text) => String(text || '')
+  .replace(/종합 적합도/g, '종합 추천 점수')
+  .replace(/가중 기여도/g, '반영 점수')
+  .replace(/적합도 점수/g, '평가 점수')
+  .replace(/가중치/g, '반영 비율')
+  .replace(/평가요소/g, '평가 기준')
+  .replace(/Hard Filter|하드 필터/gi, '필수 출점 조건')
+  .replace(/Soft Filter|소프트 필터/gi, '평가 기준');
+
 const same = (a, b) =>
   JSON.stringify(a) === JSON.stringify(b);
 
@@ -153,7 +163,7 @@ function validate(hard, soft) {
     !Number.isFinite(Number(hard.max_budget_krw)) ||
     Number(hard.max_budget_krw) <= 0
   ) {
-    return '최대 예산은 0원보다 커야 합니다.';
+    return '최대 대관 예산은 0원보다 커야 합니다.';
   }
 
   if (
@@ -184,19 +194,19 @@ function validate(hard, soft) {
     try {
       const url = new URL(hard.brand_url);
       if (!['http:', 'https:'].includes(url.protocol)) {
-        return '브랜드 URL은 http 또는 https 형식이어야 합니다.';
+        return '브랜드 홈페이지 주소은 http 또는 https 형식이어야 합니다.';
       }
     } catch {
-      return '브랜드 URL을 확인해 주세요.';
+      return '브랜드 홈페이지 주소을 확인해 주세요.';
     }
   }
 
   if (!soft.selected.length) {
-    return '평가요소를 최소 1개 선택해 주세요.';
+    return '평가 기준을 최소 1개 선택해 주세요.';
   }
 
   if (soft.selected.some((id) => !isEligible(id, hard))) {
-    return '선택한 평가요소에 필요한 기본 정보가 부족합니다.';
+    return '선택한 평가 기준에 필요한 기본 정보가 부족합니다.';
   }
 
   if (
@@ -205,7 +215,7 @@ function validate(hard, soft) {
       (gap) => ![0, 1, 2, 3].includes(gap)
     )
   ) {
-    return '평가요소 중요도 차이를 확인해 주세요.';
+    return '평가 기준의 중요도 차이를 확인해 주세요.';
   }
 
   return '';
@@ -220,6 +230,7 @@ function SpacePreview({
   status,
   previous,
   current,
+  currentLabel = '변경 후',
   selected = false,
   onSelect,
 }) {
@@ -262,7 +273,7 @@ function SpacePreview({
 
         <span className="whatif-space-deltas">
           {previous != null && (
-            <span>이전 {fmt(previous)}점</span>
+            <span>변경 전 {fmt(previous)}점</span>
           )}
 
           {previous != null && current != null && (
@@ -270,7 +281,7 @@ function SpacePreview({
           )}
 
           {current != null && (
-            <b>변경 {fmt(current)}점</b>
+            <b>{currentLabel} {fmt(current)}점</b>
           )}
         </span>
       </div>
@@ -281,7 +292,7 @@ function SpacePreview({
             status === 'NEW' ? 'is-new' : ''
           }`}
         >
-          {status}
+          {status === 'NEW' ? '신규' : status}
         </span>
       )}
 
@@ -309,13 +320,13 @@ function ScenarioChanges({ baseline, result }) {
     end_date: '종료일',
     target_customers: '타깃 고객',
     category_id: '카테고리',
-    brand_url: '브랜드 URL',
-    soft_filters: '평가요소 중요도',
+    brand_url: '브랜드 홈페이지 주소',
+    soft_filters: '평가 기준 및 중요도',
   };
 
   return (
     <div className="whatif-changes">
-      <h3>변경한 조건</h3>
+      <h3>변경된 조건 및 평가 기준</h3>
 
       {conditions.length ? (
         conditions.map(([key, value]) => (
@@ -326,6 +337,10 @@ function ScenarioChanges({ baseline, result }) {
                 ? '변경됨'
                 : key === 'max_budget_krw'
                 ? formatMoney(value.after)
+                : key === 'target_customers' && Array.isArray(value.after)
+                ? value.after.map((id) =>
+                    TARGETS.find((target) => target.value === id)?.label || id
+                  ).join(', ') || '선택 없음'
                 : Array.isArray(value.after)
                 ? value.after.join(', ') || '선택 없음'
                 : String(value.after ?? '미선택')}
@@ -408,11 +423,11 @@ function StructuredAnalysis({ text, type = "overall" }) {
       <p style={{
         margin: 0,
         lineHeight: 1.75,
-        fontSize: 14,
+        fontSize: 15,
         color: "#475569",
         whiteSpace: "pre-line",
       }}>
-        {text}
+        {friendlyNarrative(text)}
       </p>
     );
   }
@@ -448,7 +463,7 @@ function StructuredAnalysis({ text, type = "overall" }) {
 
           <div style={{ minWidth: 0 }}>
             <div style={{
-              fontSize: 13,
+              fontSize: 14,
               fontWeight: 700,
               color: "#333b55",
               marginBottom: 5,
@@ -458,12 +473,12 @@ function StructuredAnalysis({ text, type = "overall" }) {
 
             <p style={{
               margin: 0,
-              fontSize: 13,
+              fontSize: 14,
               lineHeight: 1.7,
               color: "#64748b",
               overflowWrap: "anywhere",
             }}>
-              {section.content}
+              {friendlyNarrative(section.content)}
             </p>
           </div>
         </div>
@@ -487,7 +502,7 @@ function SelectedSpaceAnalysis({
   if (!space) {
     return (
       <div className="whatif-waiting">
-        TOP 5 공간을 선택하면 상세 분석이 표시됩니다.
+        상위 추천 공간을 선택하면 상세 분석이 표시됩니다.
       </div>
     );
   }
@@ -504,7 +519,7 @@ function SelectedSpaceAnalysis({
     ]),
   ];
 
-  // 적합도 점수 또는 가중 기여도 조회
+  // 평가 점수 또는 반영 점수 조회
   const getValue = (target, key, weights, type) => {
     if (!target) return null;
 
@@ -570,7 +585,7 @@ function SelectedSpaceAnalysis({
   };
 
   const status = isNew
-    ? '신규 진입'
+    ? '새롭게 추천됨'
     : space.rank < oldSpace.rank
     ? '순위 상승'
     : space.rank > oldSpace.rank
@@ -578,7 +593,7 @@ function SelectedSpaceAnalysis({
     : '순위 유지';
 
   // ----------------------------------------------------------
-  // 5-1. 가중 기여도 변화 계산
+  // 5-1. 반영 점수 변화 계산
   // ----------------------------------------------------------
 
   const contributionChanges = factorKeys.map((key) => {
@@ -691,10 +706,10 @@ const isLLMSummary =
 
     mockSummary =
       `변경 후 추천 ${space.rank}위로 새롭게 진입한 공간입니다. ` +
-      `종합 적합도는 ${fmt(space.final_score)}점입니다. ` +
+      `종합 추천 점수는 ${fmt(space.final_score)}점입니다. ` +
       (top
         ? `${FACTOR_LABELS[top.key] || top.key}의 ` +
-          `가중 기여도가 ${fmt(top.after)}점으로 ` +
+          `반영 점수가 ${fmt(top.after)}점으로 ` +
           `가장 높게 나타났습니다. `
         : '') +
       (bestStrength && bestStrength.difference > 0
@@ -705,7 +720,7 @@ const isLLMSummary =
         ? `반면 ${FACTOR_LABELS[biggestWeakness.key] || biggestWeakness.key}은(는) ` +
           `후보 평균보다 ${fmt(Math.abs(biggestWeakness.difference))}점 낮습니다. `
         : '') +
-      `정확한 신규 진입 원인은 개별 Hard Filter 분석 결과가 필요합니다.`;
+      `정확한 신규 진입 원인은 개별 출점 조건 분석 결과가 필요합니다.`;
   } else {
     const scoreDelta =
       space.final_score - oldSpace.final_score;
@@ -713,16 +728,16 @@ const isLLMSummary =
     mockSummary =
       `해당 공간의 추천 순위는 ${oldSpace.rank}위에서 ` +
       `${space.rank}위로 변경되었습니다. ` +
-      `종합 적합도는 ${fmt(oldSpace.final_score)}점에서 ` +
+      `종합 추천 점수는 ${fmt(oldSpace.final_score)}점에서 ` +
       `${fmt(space.final_score)}점으로 ` +
       `${scoreDelta >= 0 ? '+' : ''}${fmt(scoreDelta)}점 변화했습니다. ` +
       (largestIncrease?.delta > 0
         ? `${FACTOR_LABELS[largestIncrease.key] || largestIncrease.key}의 ` +
-          `가중 기여도가 ${fmt(largestIncrease.delta)}점 증가했습니다. `
+          `반영 점수가 ${fmt(largestIncrease.delta)}점 증가했습니다. `
         : '') +
       (largestDecrease?.delta < 0
         ? `${FACTOR_LABELS[largestDecrease.key] || largestDecrease.key}의 ` +
-          `가중 기여도가 ${fmt(Math.abs(largestDecrease.delta))}점 감소했습니다. `
+          `반영 점수가 ${fmt(Math.abs(largestDecrease.delta))}점 감소했습니다. `
         : '') +
       `순위 변동에는 다른 후보 공간들의 점수 변화도 영향을 미칩니다.`;
   }
@@ -745,7 +760,7 @@ const isLLMSummary =
 
         <small>
           {isNew
-            ? `신규 진입 → ${space.rank}위`
+            ? `새롭게 추천됨 → ${space.rank}위`
             : `${oldSpace.rank}위 → ${space.rank}위`}
           {' · '}
           {isNew
@@ -758,7 +773,8 @@ const isLLMSummary =
       <div
         className="whatif-metric-tabs"
         role="tablist"
-        aria-label="평가 지표 선택"
+        aria-label="공간 상세 분석 보기"
+        style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}
       >
         <button
           type="button"
@@ -767,7 +783,7 @@ const isLLMSummary =
           className={metric === 'score' ? 'active' : ''}
           onClick={() => setMetric('score')}
         >
-          적합도 점수
+          평가 점수
         </button>
 
         <button
@@ -777,10 +793,22 @@ const isLLMSummary =
           className={metric === 'contribution' ? 'active' : ''}
           onClick={() => setMetric('contribution')}
         >
-          가중 기여도
+          반영 점수
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={metric === 'ai'}
+          className={metric === 'ai' ? 'active' : ''}
+          onClick={() => setMetric('ai')}
+        >
+          AI 분석
         </button>
       </div>
 
+      {metric !== 'ai' && (
+        <div role="tabpanel" aria-label={metric === 'score' ? '평가 점수' : '반영 점수'}>
       <div className="whatif-chart-legend">
         <span>
           <i className="whatif-legend-before" />
@@ -804,7 +832,7 @@ const isLLMSummary =
 
               <b>
                 {item.delta == null
-                  ? '신규'
+                  ? (item.before == null ? '새 점수' : '평가 제외')
                   : Math.abs(item.delta) < 0.001
                   ? '변화 없음'
                   : `${item.delta > 0 ? '+' : ''}${fmt(item.delta)}점`}
@@ -834,7 +862,7 @@ const isLLMSummary =
 
                 <b>
                   {value == null
-                    ? 'N/A'
+                    ? '—'
                     : `${fmt(value)}점`}
                 </b>
               </div>
@@ -843,20 +871,24 @@ const isLLMSummary =
         ))}
       </div>
 
-      {isNew && (
+      {rows.some((row) => row.before == null || row.after == null) && (
         <p className="whatif-subnote">
-          신규 진입 공간은 변경 전 추천 대상이 아니므로
-          변경 전 점수를 N/A로 표시합니다.
+          — 표시는 해당 시점에 평가 결과가 없다는 뜻이며, 0점이 아닙니다.
         </p>
       )}
 
-      {/* 후보 평균 대비 강점·약점 */}
-      <h3>후보 평균 대비 강점·약점</h3>
+        </div>
+      )}
+
+      {metric === 'ai' && (
+        <div role="tabpanel" aria-label="AI 분석">
+      {/* 다른 추천 공간 대비 장단점 */}
+      <h3>다른 추천 공간 대비 장단점</h3>
 
       <div className="whatif-insight">
         {bestStrength && bestStrength.difference > 0 ? (
           <p>
-            <strong>상대적 강점 · </strong>
+            <strong>후보 평균보다 높은 항목 · </strong>
             {FACTOR_LABELS[bestStrength.key]}
             {' '}
             {fmt(bestStrength.score)}점
@@ -866,13 +898,13 @@ const isLLMSummary =
             +{fmt(bestStrength.difference)}점{')'}
           </p>
         ) : (
-          <p>후보 평균 대비 뚜렷한 우위 요소가 없습니다.</p>
+          <p>후보 평균보다 높은 평가 항목이 없습니다.</p>
         )}
 
         {biggestWeakness &&
         biggestWeakness.difference < 0 ? (
           <p>
-            <strong>상대적 약점 · </strong>
+            <strong>후보 평균보다 낮은 항목 · </strong>
             {FACTOR_LABELS[biggestWeakness.key]}
             {' '}
             {fmt(biggestWeakness.score)}점
@@ -882,17 +914,17 @@ const isLLMSummary =
             {fmt(biggestWeakness.difference)}점{')'}
           </p>
         ) : (
-          <p>후보 평균 대비 낮은 평가요소가 없습니다.</p>
+          <p>후보 평균보다 낮은 평가 항목이 없습니다.</p>
         )}
       </div>
 
       
 
 {/* 개별 공간 주요 변화 요약 */}
-<h3>선택 공간 주요 변화 분석</h3>
+<h3>선택한 공간의 추천 변화 분석</h3>
 
 {(() => {
-  // 위의 '가중 기여도' 그래프와 동일한 계산 결과를 그대로 재사용합니다.
+  // 위의 '반영 점수' 그래프와 동일한 계산 결과를 그대로 재사용합니다.
   // topContributors는 getContribution()을 사용해 산출한 변경 후 기여도순 목록입니다.
   const validContributors = topContributors
     .filter((item) => Number.isFinite(item.after))
@@ -925,11 +957,11 @@ const isLLMSummary =
   );
 
   const fallback = isNew
-    ? `변경 후 ${space.rank}위로 신규 진입했습니다. 평가요소별 강점과 가중 기여도를 함께 확인할 수 있습니다.`
+    ? `변경 후 ${space.rank}위로 신규 진입했습니다. 평가 기준별 강점과 반영 점수를 함께 확인할 수 있습니다.`
     : `종합점수 변화와 추천 순위 변화는 일치하지 않을 수 있습니다. 다른 후보들의 진입·이탈과 상대적 점수 변화도 고려해야 합니다.`;
 
   const smallTitle = {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: 700,
     marginBottom: 8,
   };
@@ -938,13 +970,13 @@ const isLLMSummary =
     display: "flex",
     justifyContent: "space-between",
     gap: 12,
-    fontSize: 13,
+    fontSize: 14,
     padding: "5px 0",
   };
 
   return (
     <div className="whatif-summary-card">
-      <b>선택 공간 정량 분석</b>
+      <b>선택한 공간의 점수 분석</b>
 
       <div style={{
         display: "flex",
@@ -953,21 +985,21 @@ const isLLMSummary =
         margin: "16px 0",
       }}>
         <div>
-          <div style={{ fontSize: 12, color: "#64748b" }}>
+          <div style={{ fontSize: 13, color: "#64748b" }}>
             추천 순위
           </div>
-          <strong style={{ fontSize: 19 }}>
+          <strong style={{ fontSize: 21 }}>
             {isNew
-              ? `신규 진입 · ${space.rank}위`
+              ? `새롭게 추천됨 · ${space.rank}위`
               : `${oldSpace.rank}위 → ${space.rank}위`}
           </strong>
         </div>
 
         <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: 12, color: "#64748b" }}>
-            종합 적합도
+          <div style={{ fontSize: 13, color: "#64748b" }}>
+            종합 추천 점수
           </div>
-          <strong style={{ fontSize: 19 }}>
+          <strong style={{ fontSize: 21 }}>
             {isNew
               ? `${fmt(space.final_score)}점`
               : `${fmt(oldSpace.final_score)} → ${fmt(space.final_score)}점`}
@@ -979,7 +1011,7 @@ const isLLMSummary =
         borderTop: "1px solid #e8eaf3",
         paddingTop: 14,
       }}>
-        <div style={smallTitle}>✅ 상대적 강점</div>
+        <div style={smallTitle}>✅ 후보 평균보다 높은 평가 항목</div>
 
         {strengths.length ? strengths.map((item) => (
           <div key={item.key} style={rowStyle}>
@@ -989,14 +1021,14 @@ const isLLMSummary =
             </strong>
           </div>
         )) : (
-          <p style={{ fontSize: 13 }}>
-            후보 평균보다 높은 평가요소 없음
+          <p style={{ fontSize: 14 }}>
+            후보 평균보다 높은 평가 항목이 없습니다.
           </p>
         )}
       </div>
 
       <div style={{ marginTop: 16 }}>
-        <div style={smallTitle}>⚠️ 상대적 약점</div>
+        <div style={smallTitle}>⚠️ 후보 평균보다 낮은 평가 항목</div>
 
         {weaknesses.length ? weaknesses.map((item) => (
           <div key={item.key} style={rowStyle}>
@@ -1006,15 +1038,15 @@ const isLLMSummary =
             </strong>
           </div>
         )) : (
-          <p style={{ fontSize: 13 }}>
-            후보 평균보다 낮은 평가요소 없음
+          <p style={{ fontSize: 14 }}>
+            후보 평균보다 낮은 평가 항목이 없습니다.
           </p>
         )}
       </div>
 
       <div style={{ marginTop: 16 }}>
         <div style={smallTitle}>
-          🎯 종합점수 주요 기여 요소
+          🎯 종합 추천 점수에 많이 반영된 항목
         </div>
 
         {validContributors.length ? (
@@ -1028,7 +1060,7 @@ const isLLMSummary =
               </span>
 
               <strong>
-                기여 {fmt(item.after)}점
+                반영 점수 {fmt(item.after)}점
                 {item.delta != null && Number.isFinite(item.delta)
                   ? ` (${Math.abs(item.delta) < 0.05
                       ? '변화 없음'
@@ -1038,8 +1070,8 @@ const isLLMSummary =
             </div>
           ))
         ) : (
-          <p style={{ fontSize: 13 }}>
-            표시할 가중 기여도 데이터가 없습니다.
+          <p style={{ fontSize: 14 }}>
+            표시할 반영 점수 데이터가 없습니다.
           </p>
         )}
       </div>
@@ -1049,23 +1081,23 @@ const isLLMSummary =
         paddingTop: 14,
         marginTop: 14,
       }}>
-        <div style={smallTitle}>💡 AI 핵심 해석</div>
+        <div style={smallTitle}>💡 AI 분석 요약</div>
         <p style={{
-          fontSize: 13,
+          fontSize: 14,
           color: "#475569",
           lineHeight: 1.7,
           margin: 0,
         }}>
           {llmLoading
             ? "주요 변화 요인을 분석하고 있습니다."
-            : interpretation || fallback}
+            : friendlyNarrative(interpretation || fallback)}
         </p>
       </div>
     </div>
   );
 })()}
-
-
+        </div>
+      )}
 
     </div>
   );
@@ -1088,7 +1120,6 @@ export default function WhatIfAnalysis({
     copySoft(baseline.soft_filters)
   );
 
-  const [mode, setMode] = useState('conditions');
   const [popupHistoryHelp, setPopupHistoryHelp] = useState(null);
   const [scenario, setScenario] = useState(null);
   const [spaceSummaries, setSpaceSummaries] = useState({});
@@ -1096,6 +1127,10 @@ export default function WhatIfAnalysis({
   const [selectedSpaceId, setSelectedSpaceId] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (scenario) window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [scenario]);
 
   const request = useMemo(
     () => makePayload(baseline, hard, soft),
@@ -1254,6 +1289,13 @@ export default function WhatIfAnalysis({
   // 6-3. 초기화 및 분석
   // ----------------------------------------------------------
 
+  const editConditions = () => {
+    setScenario(null);
+    setSelectedSpaceId(null);
+    setSpaceLLMLoading(false);
+    setError('');
+  };
+
   const reset = () => {
     setHard(copyHard(baseline.hard_filters));
     setSoft(copySoft(baseline.soft_filters));
@@ -1278,6 +1320,7 @@ export default function WhatIfAnalysis({
     }
 
     setError('');
+    setSpaceLLMLoading(false);
     setLoading(true);
     setScenario(null);
     setSelectedSpaceId(null);
@@ -1421,82 +1464,48 @@ useEffect(() => {
       <div className="whatif-topline">
         <div>
           <span className="whatif-kicker">
-            AI 의사결정 도우미 · STEP 04
+            STEP 4 · 조건 변경 시뮬레이션
           </span>
 
-          <h1>조건·선호 변경 (What-if)</h1>
+          <h1>{scenario ? '조건 변경 분석 결과' : '조건 변경 시뮬레이션'}</h1>
 
           <p>
-            기존 출점 조건을 수정하고 추천 후보와 순위가
-            어떻게 달라지는지 비교해 보세요.
+            {scenario ? '변경 전후의 추천 공간과 순위, 점수 차이를 확인해 보세요.' : '출점 조건이나 평가 기준을 변경하여 추천 결과가 어떻게 달라지는지 확인해 보세요.'}
           </p>
         </div>
 
-        <button
-          className="whatif-back"
-          type="button"
-          onClick={onBack}
-        >
-          ← 추천 결과로 돌아가기
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {scenario && (
+            <button className="whatif-back" type="button" onClick={editConditions}>
+              조건 다시 변경하기
+            </button>
+          )}
+          <button className="whatif-back" type="button" onClick={onBack}>
+            ← 추천 결과로 돌아가기
+          </button>
+        </div>
       </div>
 
-      <div className="whatif-grid">
-
-        {/* ================================================== */}
-        {/* 1번 박스: 조건 변경 */}
-        {/* ================================================== */}
-
-        <section className="whatif-panel whatif-editor">
-
-          <div className="whatif-section-heading">
-            <span className="whatif-step-dot">1</span>
-            <div>
-              <h2>조건 변경</h2>
-              <p>변경하고 싶은 항목을 수정하세요.</p>
-            </div>
-          </div>
-
-          <div
-            className="whatif-tabs"
-            role="tablist"
-            aria-label="변경 조건 선택"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'conditions'}
-              className={
-                mode === 'conditions' ? 'active' : ''
-              }
-              onClick={() => setMode('conditions')}
-            >
-              출점 조건 변경
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'priority'}
-              className={
-                mode === 'priority' ? 'active' : ''
-              }
-              onClick={() => setMode('priority')}
-            >
-              가중치 조정
-            </button>
-          </div>
-
-          {mode === 'conditions' ? (
+      {!scenario ? (
+        <>
+          <div className="whatif-grid" aria-busy={loading}>
+            <section className="whatif-panel whatif-editor">
+              <div className="whatif-section-heading">
+                <span className="whatif-step-dot">1</span>
+                <div>
+                  <h2>출점 조건 변경</h2>
+                  <p>변경하고 싶은 출점 조건을 수정하세요.</p>
+                </div>
+              </div>
+              <fieldset disabled={loading} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             <div
               className="whatif-fields"
-              role="tabpanel"
             >
 
               {/* 예산 */}
               <label className="whatif-field">
                 <span>
-                  최대 예산 <small>(만원)</small>
+                  최대 대관 예산 <small>(만원)</small>
                 </span>
 
                 <input
@@ -1638,7 +1647,7 @@ useEffect(() => {
                               )?.label || id
                           )
                           .join(', ')
-                      : '선택 안 함 · 클릭하여 변경'}
+                      : '타깃 고객 선택하기'}
                   </summary>
 
                   <div className="whatif-check-grid">
@@ -1689,9 +1698,9 @@ useEffect(() => {
                 </select>
               </label>
 
-              {/* 브랜드 URL */}
+              {/* 브랜드 홈페이지 주소 */}
               <label className="whatif-field">
-                <span>브랜드 공식 홈페이지 URL</span>
+                <span>브랜드 공식 홈페이지 주소</span>
 
                 <input
                   type="url"
@@ -1706,13 +1715,22 @@ useEffect(() => {
                 />
               </label>
             </div>
-          ) : (
+              </fieldset>
+            </section>
+            <section className="whatif-panel">
+              <div className="whatif-section-heading">
+                <span className="whatif-step-dot">2</span>
+                <div>
+                  <h2>평가 기준 및 중요도 변경</h2>
+                  <p>평가할 항목과 중요도 순서를 설정하세요.</p>
+                </div>
+              </div>
+              <fieldset disabled={loading} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             <div
               className="whatif-priorities"
-              role="tabpanel"
             >
               <p className="whatif-input-note whatif-priority-instructions">
-                평가요소를 선택하고 ↑↓로 순서를 변경하세요. 중요도 차이는 바로 아래 순위와의 차이예요.
+                평가 기준을 선택하고 ↑↓로 중요도 순서를 변경하세요. 중요도 차이는 바로 아래 순위와 비교한 차이예요.
               </p>
 
               {[
@@ -1751,7 +1769,7 @@ useEffect(() => {
                     </label>
 
                     {!eligible && (
-                      <small>관련 조건 입력 필요</small>
+                      <small>관련 출점 조건을 먼저 입력해 주세요.</small>
                     )}
 
                     {active && (
@@ -1882,51 +1900,50 @@ useEffect(() => {
                 );
               })}
             </div>
-          )}
-
-          <div className="whatif-editor-actions">
-            <button
-              className="whatif-reset"
-              type="button"
-              onClick={reset}
-            >
-              초기화
-            </button>
-
-            <button
-              className="whatif-primary"
-              type="button"
-              disabled={loading}
-              onClick={analyze}
-            >
-              {loading ? '분석 중…' : '분석 시작 →'}
+              </fieldset>
+            </section>
+            <section className="whatif-panel whatif-results">
+              <div className="whatif-section-heading">
+                <span className="whatif-step-dot">3</span>
+                <div>
+                  <h2>현재 추천 결과</h2>
+                  <p>조건을 변경하기 전의 추천 공간입니다.</p>
+                </div>
+              </div>
+              <div className="whatif-candidate-summary">
+                <span>현재 추천 공간 수</span>
+                <div><strong>{baseline.total_candidates.toLocaleString('ko-KR')}개</strong></div>
+              </div>
+              <h3>현재 추천 순위 상위 {TOP_RANK_COUNT}개</h3>
+              {baselineTop.map((space) => (
+                <SpacePreview key={space.space_id} space={space} current={space.final_score} currentLabel="현재" />
+              ))}
+              {!baselineTop.length && <p className="whatif-muted">현재 추천 공간이 없습니다.</p>}
+            </section>
+          </div>
+          <div className="whatif-editor-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            <button className="whatif-reset" type="button" disabled={loading} onClick={reset}>초기화</button>
+            <button className="whatif-primary" style={{ flex: '0 1 auto' }} type="button" disabled={loading} onClick={analyze}>
+              {loading ? '분석 중…' : '변경 조건으로 분석하기 →'}
             </button>
           </div>
-
-          {error && (
-            <p className="whatif-error" role="alert">
-              {error}
-            </p>
-          )}
-
-          </section>
-
-        {/* ================================================== */}
-        {/* 2번 박스: 추천 결과 */}
-        {/* ================================================== */}
-
+          {loading && <p className="whatif-muted" role="status">변경한 조건과 평가 기준으로 추천 결과를 분석하고 있습니다.</p>}
+          {error && <p className="whatif-error" role="alert">{error}</p>}
+        </>
+      ) : (
+        <div className="whatif-grid">
         <section className="whatif-panel whatif-results">
 
           <div className="whatif-section-heading">
-            <span className="whatif-step-dot">2</span>
+            <span className="whatif-step-dot">1</span>
             <div>
-              <h2>조건 변경 결과</h2>
-              <p>기준 결과와 변경 결과를 비교해요.</p>
+              <h2>추천 결과 비교</h2>
+              <p>기존 추천 결과와 변경 후 결과를 비교해요.</p>
             </div>
           </div>
 
           <div className="whatif-candidate-summary">
-            <span>추천 후보 변화</span>
+            <span>추천 공간 수 변화</span>
 
             <div>
               <b>
@@ -1939,18 +1956,14 @@ useEffect(() => {
               <span>→</span>
 
               <strong>
-                {scenario
-                  ? scenario.candidate_comparison.after.toLocaleString(
-                      'ko-KR'
-                    )
-                  : '—'}
+                {scenario.candidate_comparison.after.toLocaleString('ko-KR')}
                 개
               </strong>
             </div>
 
             <small>
               {scenario
-                ? `${formatDelta(totalDelta)}개 · 신규 ${
+                ? `${formatDelta(totalDelta)}개 · 새로 포함 ${
                     scenario.rank_changes.filter(
                       (r) => r.before_rank == null
                     ).length
@@ -1959,27 +1972,13 @@ useEffect(() => {
                       (r) => r.after_rank == null
                     ).length
                   }개`
-                : '조건을 수정한 다음 분석 시작을 눌러 주세요.'}
+                : '조건을 수정한 다음 변경 조건으로 분석하기를 눌러 주세요.'}
             </small>
           </div>
 
-          <h3>TOP {TOP_RANK_COUNT} 추천 변화</h3>
+          <h3>추천 순위 상위 {TOP_RANK_COUNT}개</h3>
 
-          {!scenario ? (
-            <>
-              <p className="whatif-muted">
-                변경 전 상위 {TOP_RANK_COUNT}개 공간
-              </p>
-
-              {baselineTop.map((space) => (
-                <SpacePreview
-                  key={space.space_id}
-                  space={space}
-                  current={space.final_score}
-                />
-              ))}
-            </>
-          ) : afterTop.length ? (
+          {afterTop.length ? (
             afterTop.map((space) => {
               const old = beforeById.get(
                 String(space.space_id)
@@ -2020,12 +2019,11 @@ useEffect(() => {
           {scenario && (
             <>
               <p className="whatif-subnote">
-                변경 전 TOP {TOP_RANK_COUNT}에서 변경 후
-                TOP {TOP_RANK_COUNT}에 남아 있는 공간:
+                기존 상위 {TOP_RANK_COUNT}개 중 순위권을 유지한 공간:
                 {' '}
                 {retainedTopCount}개
                 {' · '}
-                신규 후보 중 TOP {TOP_RANK_COUNT} 진입:
+                새로 추천된 공간 중 상위 {TOP_RANK_COUNT}개 진입:
                 {' '}
                 {newTopCount}개
               </p>
@@ -2037,43 +2035,20 @@ useEffect(() => {
             </>
           )}
         </section>
-
-        {/* ================================================== */}
-        {/* 3번 박스: 변화 요인 분석 */}
-        {/* ================================================== */}
-
-        <section className="whatif-panel whatif-impacts">
+        <section className="whatif-panel whatif-overall-results">
 
           <div className="whatif-section-heading">
-            <span className="whatif-step-dot">3</span>
+            <span className="whatif-step-dot">2</span>
             <div>
-              <h2>변화 요인 분석</h2>
+              <h2>추천 결과가 달라진 이유</h2>
               <p>
-                어떤 조건이 변경 결과에 영향을
-                주었을까요?
+                어떤 조건을 바꿨을 때 추천 결과가 달라졌는지 확인해 보세요.
               </p>
             </div>
           </div>
 
-          {!scenario ? (
-            <div className="whatif-waiting">
-              <span>◇</span>
-
-              <strong>
-                변경 조건 분석 대기 중
-              </strong>
-
-              <p>
-                왼쪽에서 조건을 수정하고 분석을
-                시작하면 주요 변화가 표시됩니다.
-              </p>
-            </div>
-          ) : (
-            <>
-              
-            
 {/* 3-1. 전체 변화 요약 */}
-<h3>전체 변화 요약</h3>
+<h3>추천 결과 변화 요약</h3>
 
 {(() => {
   const impacts = (scenario.factor_impacts || [])
@@ -2157,21 +2132,21 @@ useEffect(() => {
       border: "1px solid #e8eaf3",
     }}>
       <div style={{
-        fontSize: 12,
+        fontSize: 13,
         color: "#64748b",
         marginBottom: 7,
       }}>
         {label}
       </div>
       <div style={{
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: 700,
         marginBottom: 6,
       }}>
         {item?.label || "해당 조건 없음"}
       </div>
       <div style={{
-        fontSize: 23,
+        fontSize: 26,
         fontWeight: 800,
         color: item
           ? Number(item.candidate_change) > 0
@@ -2188,7 +2163,7 @@ useEffect(() => {
 
   return (
     <div className="whatif-summary-card">
-      <b>AI 변화 요인 분석</b>
+      <b>AI 추천 변화 분석</b>
 
       <div style={{
         display: "flex",
@@ -2196,8 +2171,8 @@ useEffect(() => {
         gap: 12,
         marginTop: 14,
       }}>
-        {impactCard(positive, "후보 확대 방향 단독 영향")}
-        {impactCard(negative, "후보 축소 방향 단독 영향")}
+        {impactCard(positive, "추천 공간을 가장 많이 늘린 조건")}
+        {impactCard(negative, "추천 공간을 가장 많이 줄인 조건")}
       </div>
 
       <div style={{
@@ -2210,32 +2185,32 @@ useEffect(() => {
         marginTop: 10,
         borderBottom: "1px solid #e8eaf3",
       }}>
-        <span style={{ fontSize: 13 }}>TOP 5 구성 변화</span>
-        <strong style={{ fontSize: 13 }}>
-          {retained}개 유지 · {newCount}개 신규 진입
+        <span style={{ fontSize: 14 }}>상위 5개 추천 공간 변화</span>
+        <strong style={{ fontSize: 14 }}>
+          {retained}개 유지 · {newCount}개 새로 진입
         </strong>
       </div>
 
       <div style={{ marginTop: 15 }}>
-        <strong style={{ fontSize: 13 }}>
-          💡 AI 핵심 해석
+        <strong style={{ fontSize: 14 }}>
+          💡 AI 분석 요약
         </strong>
         <p style={{
-          fontSize: 13,
+          fontSize: 14,
           lineHeight: 1.7,
           margin: "8px 0 0",
           color: "#475569",
         }}>
-          {interpretation || fallback}
+          {friendlyNarrative(interpretation || fallback)}
         </p>
       </div>
 
       <p style={{
-        fontSize: 11,
+        fontSize: 12,
         color: "#94a3b8",
         marginTop: 12,
       }}>
-        조건별 후보 변화는 기준 조건에서 하나씩 변경한 결과입니다.
+        각 조건의 추천 공간 수 변화는 기존 조건에서 하나씩 변경한 결과입니다.
       </p>
     </div>
   );
@@ -2244,11 +2219,11 @@ useEffect(() => {
 
               {/* 3-2. 조건별 후보 수 변화 */}
             
-{/* Hard Filter별 후보 수 변화 */}
-<h3>Hard Filter별 후보 수 변화</h3>
+{/* 출점 조건별 추천 공간 수 변화 */}
+<h3>출점 조건별 추천 공간 수 변화</h3>
 
 <p className="whatif-subnote whatif-hard-filter-note">
-  예산·운영 기간·희망 지역 변경에 따른 후보 수 변화를 비교합니다. 각 조건을 단독 변경한 결과이므로 전체 증감량과 합산값이 다를 수 있습니다.
+  각 조건을 하나씩 변경했을 때 추천 가능한 공간 수가 얼마나 달라지는지 보여줍니다. 여러 조건을 동시에 변경한 결과와는 차이가 있을 수 있습니다.
 </p>
 
 {(() => {
@@ -2273,7 +2248,7 @@ useEffect(() => {
   const hardImpacts = [
     {
       key: "budget",
-      label: "최대 예산",
+      label: "최대 대관 예산",
       value: budgetImpact?.candidate_change ?? 0,
       note: budgetImpact ? "" : "조건 변경 없음",
     },
@@ -2284,7 +2259,7 @@ useEffect(() => {
       note:
         periodChanged &&
         scenario.period_impact?.candidate_change == null
-          ? "Mock 예약 가능 여부 미반영"
+          ? "예약 가능 여부 분석 결과 없음"
           : "",
     },
     {
@@ -2327,7 +2302,7 @@ useEffect(() => {
                 {value > 0
                   ? `+${value}개 증가`
                   : value < 0
-                  ? `${value}개 감소`
+                  ? `${Math.abs(value)}개 감소`
                   : "변화 없음"}
               </span>
             </div>
@@ -2362,20 +2337,30 @@ useEffect(() => {
       })}
 
       <div className="whatif-diverging-axis">
-        <span>← 후보 감소</span>
-        <span>후보 증가 →</span>
+        <span>← 추천 공간 감소</span>
+        <span>추천 공간 증가 →</span>
       </div>
     </div>
   );
 })()}
 
 
-              {/* 3-3. 선택 공간 상세 분석 */}
-              <h3>선택 공간의 평가요소별 변화</h3>
+        </section>
+
+        {/* 3번 박스: 왼쪽에서 선택한 공간의 상세 분석 */}
+        <section className="whatif-panel whatif-impacts">
+          <div className="whatif-section-heading">
+            <span className="whatif-step-dot">3</span>
+            <div>
+              <h2>선택한 공간 상세 분석</h2>
+              <p>왼쪽에서 공간을 선택하고 평가 점수, 반영 점수, AI 분석을 확인해 보세요.</p>
+            </div>
+          </div>
+
+              <h3>선택한 공간의 점수 및 AI 분석</h3>
 
               
               <SelectedSpaceAnalysis
-                key={String(selectedSpaceId ?? '')}
                 space={selectedSpace}
                 oldSpace={oldSelectedSpace}
                 baseline={baseline}
@@ -2388,8 +2373,6 @@ useEffect(() => {
                 }
                 llmLoading={spaceLLMLoading}
               />
-            </>
-          )}
 
           {/* 변경 결과 적용 */}
           <div className="whatif-bottom-actions">
@@ -2398,7 +2381,7 @@ useEffect(() => {
               type="button"
               onClick={onBack}
             >
-              기존 추천 결과
+              기존 추천 결과로 돌아가기
             </button>
 
             <button
@@ -2414,11 +2397,12 @@ useEffect(() => {
                 )
               }
             >
-              새 추천 결과 적용 →
+              변경된 추천 결과 적용 →
             </button>
           </div>
         </section>
-      </div>
+        </div>
+      )}
     </section>
   );
 }

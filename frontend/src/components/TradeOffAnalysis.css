@@ -214,3 +214,285 @@
     padding-right: 8px;
   }
 }
+
+/* ============================================================
+   Issue #70 - 공간별 장단점 비교 화면 글자 크기 및 가독성 개선
+   기존 디자인, 색상, 레이아웃 유지
+   ============================================================ */
+
+/* 1. 상단 제목 및 안내 */
+.tradeoff-page {
+  font-size: 14px;
+}
+
+.tradeoff-kicker {
+  font-size: 13px;
+}
+
+.tradeoff-topline p {
+  font-size: 14px;
+}
+
+.tradeoff-back {
+  font-size: 14px;
+}
+
+.tradeoff-demo-note {
+  font-size: 13px;
+}
+
+.tradeoff-demo-note b {
+  font-size: 12px;
+}
+
+
+/* 2. 비교 결과 요약 */
+.tradeoff-overview span {
+  font-size: 13px;
+}
+
+.tradeoff-overview strong {
+  font-size: 25px;
+}
+
+.tradeoff-overview strong.tradeoff-leader-name {
+  font-size: 18px;
+}
+
+.tradeoff-overview em {
+  font-size: 14px;
+}
+
+.tradeoff-overview strong small {
+  font-size: 14px;
+}
+
+
+/* 3. 비교 공간 A/B 상세 카드 */
+.tradeoff-space-label {
+  font-size: 14px;
+}
+
+.tradeoff-space-flags {
+  font-size: 12px;
+}
+
+.tradeoff-photo > span {
+  font-size: 13px;
+}
+
+.tradeoff-space-content h2 {
+  font-size: 20px;
+}
+
+.tradeoff-address {
+  font-size: 13px;
+}
+
+
+/* 4. 종합 추천 점수 */
+.tradeoff-space-score small {
+  font-size: 13px;
+}
+
+.tradeoff-space-score strong {
+  font-size: 30px;
+}
+
+.tradeoff-space-score strong span {
+  font-size: 13px;
+}
+
+.tradeoff-score-delta {
+  font-size: 13px;
+}
+
+
+/* 5. 공간 면적, 대관료, 인근 지하철역 */
+.tradeoff-space-stats small {
+  font-size: 13px;
+}
+
+.tradeoff-space-stats b {
+  font-size: 14px;
+}
+
+.tradeoff-map-link {
+  font-size: 14px;
+}
+
+
+/* 6. 분석 영역 공통 제목 및 설명 */
+.tradeoff-panel-title > div > span {
+  font-size: 12px;
+}
+
+.tradeoff-panel-title h2 {
+  font-size: 20px;
+}
+
+.tradeoff-panel-title p {
+  font-size: 14px;
+}
+
+.tradeoff-factor-count {
+  font-size: 13px;
+}
+
+
+/* 7. 항목별 평가 점수 비교 */
+.tradeoff-factor-header b {
+  font-size: 14px;
+}
+
+.tradeoff-factor-header span {
+  font-size: 13px;
+}
+
+.tradeoff-factor-numbers b {
+  font-size: 19px;
+}
+
+.tradeoff-factor-numbers span {
+  font-size: 13px;
+}
+
+.tradeoff-factor-middle strong {
+  font-size: 15px;
+}
+
+.tradeoff-factor-middle span {
+  font-size: 13px;
+}
+
+.tradeoff-factor-middle small {
+  font-size: 13px;
+}
+
+.tradeoff-footnote {
+  font-size: 13px;
+}
+
+.tradeoff-no-factors {
+  font-size: 14px;
+}
+
+
+/* 8. 공간별 장단점 분석 */
+.tradeoff-argument-head span {
+  font-size: 13px;
+}
+
+.tradeoff-argument-head h3 {
+  font-size: 15px;
+}
+
+.tradeoff-argument-list > strong {
+  font-size: 15px;
+}
+
+.tradeoff-argument-list ul {
+  font-size: 14px;
+}
+
+.tradeoff-argument-list p {
+  font-size: 14px;
+}
+
+
+/* 9. AI 종합 비교 및 추가 고려사항 */
+.tradeoff-summary strong,
+.tradeoff-consider strong {
+  font-size: 15px;
+}
+
+.tradeoff-summary p,
+.tradeoff-consider p {
+  font-size: 15px;
+}
+
+.tradeoff-explain-status {
+  font-size: 13px;
+}
+
+
+/* 10. 하단 버튼 및 안내 */
+.tradeoff-bottom button,
+.tradeoff-error button {
+  font-size: 14px;
+}
+
+.tradeoff-bottom span {
+  font-size: 13px;
+}
+
+
+/* 11. 로딩 및 오류 화면 */
+.tradeoff-loading strong {
+  font-size: 16px;
+}
+
+.tradeoff-loading small,
+.tradeoff-error small {
+  font-size: 13px;
+}
+
+.tradeoff-error h2 {
+  font-size: 20px;
+}
+
+.tradeoff-error p {
+  font-size: 14px;
+}
+
+
+/* 12. 모바일 화면 글자 크기 조정 */
+@media (max-width: 740px) {
+  .tradeoff-overview strong {
+    font-size: 21px;
+  }
+
+  .tradeoff-overview strong.tradeoff-leader-name {
+    font-size: 16px;
+  }
+
+  .tradeoff-space-content h2 {
+    font-size: 18px;
+  }
+
+  .tradeoff-panel-title h2 {
+    font-size: 18px;
+  }
+
+  .tradeoff-factor-header b {
+    font-size: 12px;
+  }
+
+  .tradeoff-factor-header span {
+    font-size: 11px;
+  }
+
+  .tradeoff-factor-middle strong {
+    font-size: 12px;
+  }
+
+  .tradeoff-factor-numbers b {
+    font-size: 15px;
+  }
+
+  .tradeoff-factor-numbers span,
+  .tradeoff-factor-middle span,
+  .tradeoff-factor-middle small {
+    font-size: 11px;
+  }
+
+  .tradeoff-summary p,
+  .tradeoff-consider p {
+    font-size: 14px;
+  }
+}
+
+/* 공간별 장단점 비교 화면 전체 축소 */
+.page-content.page-content-tradeoff {
+  zoom: 0.8;
+}

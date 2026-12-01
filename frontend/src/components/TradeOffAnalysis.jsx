@@ -38,20 +38,20 @@ function SpacePanel({ space, badge, leader, scoreDifference }) {
     <article className={`tradeoff-space-card ${leader ? 'is-higher' : ''}`}>
       <div className="tradeoff-space-top">
         <span className="tradeoff-space-label">비교 공간 {badge}</span>
-        <div className="tradeoff-space-flags"><span>추천 {space.rank ?? '-'}위</span>{leader && <strong>종합 적합도 우위</strong>}</div>
+        <div className="tradeoff-space-flags"><span>추천 {space.rank ?? '-'}위</span>{leader && <strong>추천 점수 더 높음</strong>}</div>
       </div>
       <SpacePhoto space={space} />
       <div className="tradeoff-space-content">
         <h2>{space.name}</h2>
         <p className="tradeoff-address">{space.address || '주소 정보 없음'}</p>
         <div className="tradeoff-space-score">
-          <div><small>종합 적합도</small><strong>{formatScore(space.final_score)}<span> / 100점</span></strong></div>
-          {leader && <span className="tradeoff-score-delta">+{formatScore(scoreDifference)}점 우위</span>}
+          <div><small>종합 추천 점수</small><strong>{formatScore(space.final_score)}<span> / 100점</span></strong></div>
+          {leader && <span className="tradeoff-score-delta">+{formatScore(scoreDifference)}점 더 높음</span>}
         </div>
         <div className="tradeoff-space-stats">
           <div><small>면적</small><b>{formatArea(space.area_pyeong)}</b></div>
-          <div><small>등록 가격</small><b>{formatMoney(space.price_krw)}</b></div>
-          <div><small>인근 역</small><b>{space.nearest_station || '정보 없음'}</b></div>
+          <div><small>등록 대관료</small><b>{formatMoney(space.price_krw)}</b></div>
+          <div><small>인근 지하철역</small><b>{space.nearest_station || '정보 없음'}</b></div>
         </div>
         {space.latitude != null && space.longitude != null && Number.isFinite(Number(space.latitude)) && Number.isFinite(Number(space.longitude)) && (
           <a className="tradeoff-map-link" href={`https://map.kakao.com/link/map/${encodeURIComponent(space.name)},${space.latitude},${space.longitude}`} target="_blank" rel="noopener noreferrer">카카오맵에서 위치 확인 ↗</a>
@@ -76,11 +76,11 @@ function FactorRow({ entry, a, b, weights, popupHistoryDirection = 'frequent' })
       </div>
       <div className="tradeoff-factor-middle">
         <strong>{entry.factor === 'popup_history' ? `${factorTitle(entry.factor)} (${historyDirectionLabel(popupHistoryDirection)})` : factorTitle(entry.factor)}</strong>
-        <span>가중치 {formatWeight(weight)}</span>
-        <small>{winner === null ? '동점' : winner === a.space_id ? '공간 A 우위' : '공간 B 우위'}</small>
+        <span>중요도 반영 비율 {formatWeight(weight)}</span>
+        <small>{winner === null ? '동점' : winner === a.space_id ? '공간 A 적합' : '공간 B 적합'}</small>
       </div>
       <div className={`tradeoff-factor-side ${winner === b.space_id ? 'is-best' : ''}`}>
-        <div className="tradeoff-factor-numbers"><b>{formatScore(bScore)}점</b><span>기여 {formatScore(bContribution)}점</span></div>
+        <div className="tradeoff-factor-numbers"><b>{formatScore(bScore)}점</b><span>최종 점수 반영 {formatScore(bContribution)}점</span></div>
         <div className="tradeoff-factor-track"><span style={{ width: `${safeScore(bScore)}%` }} /></div>
       </div>
     </div>
@@ -138,7 +138,7 @@ export default function TradeOffAnalysis({ baseline, spaceIds, onBack }) {
   return (
     <div className="tradeoff-page">
       <div className="tradeoff-topline">
-        <div><span className="tradeoff-kicker">STEP 5 · Trade-off 분석</span><h1>선택한 두 공간을 나란히 비교해 보세요.</h1><p>같은 추천 조건을 기준으로 종합 적합도와 평가요소별 차이를 확인할 수 있어요.</p></div>
+        <div><span className="tradeoff-kicker">공간별 장단점 비교</span><h1>선택한 두 공간을 나란히 비교해 보세요.</h1><p>동일한 추천 기준으로 두 공간의 점수와 장단점을 비교할 수 있어요.</p></div>
         <button type="button" className="tradeoff-back" onClick={onBack}>← 추천 결과로 돌아가기</button>
       </div>
 
@@ -150,18 +150,18 @@ export default function TradeOffAnalysis({ baseline, spaceIds, onBack }) {
         <>
           <div className="tradeoff-overview">
             <div><span>비교 대상</span><strong>공간 A <em>vs</em> 공간 B</strong></div>
-            <div><span>종합 적합도 점수 차이</span><strong>{formatScore(gap)}<small>점</small></strong></div>
-            <div><span>현재 추천 기준의 우위 공간</span><strong className="tradeoff-leader-name">{leadingId === a.space_id ? `A · ${a.name}` : leadingId === b.space_id ? `B · ${b.name}` : '동점'}</strong></div>
+            <div><span>종합 추천 점수 차이</span><strong>{formatScore(gap)}<small>점</small></strong></div>
+            <div><span>현재 기준에서 더 적합한 공간</span><strong className="tradeoff-leader-name">{leadingId === a.space_id ? `A · ${a.name}` : leadingId === b.space_id ? `B · ${b.name}` : '동점'}</strong></div>
           </div>
           <section className="tradeoff-spaces" aria-label="비교 공간 기본 정보">
             <SpacePanel space={a} badge="A" leader={leadingId === a.space_id} scoreDifference={gap}/>
             <SpacePanel space={b} badge="B" leader={leadingId === b.space_id} scoreDifference={gap}/>
           </section>
           <section className="tradeoff-panel" aria-labelledby="tradeoff-factor-title">
-            <div className="tradeoff-panel-title"><div><span>01 · 점수 비교</span><h2 id="tradeoff-factor-title">평가요소별 적합도 및 가중 기여도</h2><p>두 공간의 동일 평가요소를 100점 만점으로 비교해요. 선택한 평가요소만 나타납니다.</p></div><span className="tradeoff-factor-count">{analysis.factor_comparison?.length || 0}개 평가요소</span></div>
-            <div className="tradeoff-factor-header"><b>공간 A · {a.name}</b><span>평가요소</span><b>공간 B · {b.name}</b></div>
+            <div className="tradeoff-panel-title"><div><span>01 · 점수 비교</span><h2 id="tradeoff-factor-title">항목별 평가 점수 및 반영 점수 비교</h2><p>두 공간의 동일 평가요소를 100점 만점으로 비교해요. 선택한 평가요소만 나타납니다.</p></div><span className="tradeoff-factor-count">{analysis.factor_comparison?.length || 0}개 평가요소</span></div>
+            <div className="tradeoff-factor-header"><b>공간 A · {a.name}</b><span>평가 기준</span><b>공간 B · {b.name}</b></div>
             {analysis.factor_comparison?.length ? analysis.factor_comparison.map((entry) => <FactorRow key={entry.factor} entry={entry} a={a} b={b} weights={analysis.weights} popupHistoryDirection={popupHistoryDirection}/>) : <p className="tradeoff-no-factors">비교할 평가요소가 없어요.</p>}
-            <p className="tradeoff-footnote">* 적합도 점수는 0~100점이며, 기여도는 적합도 점수 × 선택한 가중치입니다. {mock ? 'Mock 추천 점수를 사용합니다.' : '실제 추천 엔진에서 반환된 점수입니다.'}</p>
+            <p className="tradeoff-footnote">* 각 항목은 100점 만점으로 평가되며, 중요도 반영 비율에 따라 최종 추천 점수에 반영됩니다. {mock ? 'Mock 추천 점수를 사용합니다.' : '실제 추천 엔진에서 반환된 점수입니다.'}</p>
           </section>
           <section className="tradeoff-panel" aria-labelledby="tradeoff-pros-title">
             <div className="tradeoff-panel-title"><div><span>02 · 상대적 장단점</span><h2 id="tradeoff-pros-title">어떤 공간이 어떤 기준에서 유리할까요?</h2><p>선택한 두 공간의 평가요소 점수 차이를 바탕으로 정리했어요.</p></div></div>
