@@ -227,7 +227,7 @@ def run_what_if_with_llm(request):
         "region_statistics": region_stats,
     }
 
-    # 4. 전체 요약만 GPT-4o 호출
+    # 4. 전체 요약 생성
     
 
     try:

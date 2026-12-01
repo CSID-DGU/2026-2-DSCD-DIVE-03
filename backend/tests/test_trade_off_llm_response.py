@@ -1,4 +1,4 @@
-"""Offline contract regression tests for GPT-4o trade-off narratives."""
+"""Offline contract regression tests for trade-off narratives."""
 import json
 import sys
 from copy import deepcopy
@@ -45,6 +45,7 @@ def stub(monkeypatch, body, *, finish_reason="stop", refusal=None):
 
 
 def test_schema_and_existing_quantitative_values_preserved(monkeypatch):
+    monkeypatch.delenv("POPCAST_TRADEOFF_LLM_MODEL", raising=False)
     calls = stub(monkeypatch, {
         "summary": "적합도 우선이라면 공간 A는 80점, 공간 B는 79점으로 A가 1점 앞섭니다.",
         "additional_considerations": "현재 CSR 가중치가 높은 대관료 적합도를 비교하고 중요도를 조정해보세요.",
@@ -59,7 +60,26 @@ def test_schema_and_existing_quantitative_values_preserved(monkeypatch):
     assert fmt["type"] == "json_schema"
     assert fmt["json_schema"]["strict"] is True
     assert set(fmt["json_schema"]["schema"]["required"]) == {"summary", "suitability_recommendation", "cost_recommendation", "overall_recommendation", "additional_considerations"}
-    assert calls[0]["max_tokens"] >= 2000
+    assert calls[0]["model"] == "gpt-6-luna"
+    assert calls[0]["temperature"] == 0.1
+    assert calls[0]["reasoning_effort"] == "none"
+    assert calls[0]["max_completion_tokens"] == 2600
+    assert "max_tokens" not in calls[0]
+
+
+def test_gpt_4o_override_uses_compatible_options(monkeypatch):
+    monkeypatch.setenv("POPCAST_TRADEOFF_LLM_MODEL", "gpt-4o")
+    calls = stub(monkeypatch, {
+        "summary": "공간 A와 B의 종합 적합도는 80점과 79점입니다.",
+        "additional_considerations": "계산에 사용한 대관료 적합도를 비교해 보세요.",
+    })
+
+    assert trade_off_llm.add_llm_explanation(sample())["llm_status"] == "success"
+    assert calls[0]["model"] == "gpt-4o"
+    assert calls[0]["temperature"] == 0.1
+    assert calls[0]["max_tokens"] == 2600
+    assert "max_completion_tokens" not in calls[0]
+    assert "reasoning_effort" not in calls[0]
 
 
 def test_long_valid_explanation_is_not_needlessly_discarded(monkeypatch):

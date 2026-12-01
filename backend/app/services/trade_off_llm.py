@@ -1,4 +1,4 @@
-"""Optional GPT-4o narrative about audited numeric Trade-off results.
+"""Optional LLM narrative about audited numeric Trade-off results.
 
 Never ask the LLM to calculate scores or change rankings. A failed API call
 keeps the deterministic comparison available and is labeled as a fallback.
@@ -183,10 +183,18 @@ def add_llm_explanation(result: dict) -> dict:
             try:
                 from openai import OpenAI
                 client = OpenAI(api_key=key, timeout=20.0, max_retries=1)
+                model = os.getenv("POPCAST_TRADEOFF_LLM_MODEL", "gpt-6-luna")
+                generation_options = {"max_tokens": 2600}
+                if model == "gpt-6-luna":
+                    generation_options = {
+                        "max_completion_tokens": 2600,
+                        "reasoning_effort": "none",
+                    }
+
                 response = client.chat.completions.create(
-                    model=os.getenv("POPCAST_TRADEOFF_LLM_MODEL", "gpt-4o"),
+                    model=model,
                     temperature=0.1,
-                    max_tokens=2600,
+                    **generation_options,
                     response_format={
                         "type": "json_schema",
                         "json_schema": {
