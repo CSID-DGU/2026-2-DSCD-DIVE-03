@@ -38,3 +38,29 @@
 .rec-wait-primary:focus-visible, .rec-wait-secondary:focus-visible, .rec-job-nav:focus-visible, .rec-job-close:focus-visible { outline: 3px solid #a69df8; outline-offset: 3px; }
 @media (max-width: 740px) { .rec-wait-card { margin: 15px auto; padding: 28px 16px; } .rec-wait-discover { padding: 16px; } .rec-wait-discover-head { gap: 10px; } .rec-wait-discover h2 { font-size: 16px; } .rec-job-toast { right: 16px; bottom: 16px; } .rec-job-nav { display: none; } }
 @media (prefers-reduced-motion: reduce) { .rec-wait-ring, .rec-wait-core, .rec-wait-mini-spin, .rec-job-toast { animation: none; } }
+
+/* What-if 전용: 기존 화면은 유지하고 작은 반투명 오버레이만 표시합니다. */
+.whatif-wait-overlay {
+  position: fixed; inset: 0; z-index: 1100;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; box-sizing: border-box; overflow-y: auto;
+  background: rgba(30, 35, 58, .24); backdrop-filter: blur(1px);
+}
+.whatif-wait-overlay .whatif-wait-card {
+  width: min(480px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto;
+  margin: auto; padding: 26px 24px; border-radius: 18px;
+  background: rgba(255,255,255,.97); box-shadow: 0 16px 50px rgba(34,29,75,.18);
+}
+.whatif-wait-card .rec-wait-animation { width: 72px; height: 72px; margin-bottom: 16px; }
+.whatif-wait-card .rec-wait-ring { border-width: 4px; }
+.whatif-wait-card .rec-wait-core { width: 48px; height: 48px; border-radius: 15px; }
+.whatif-wait-card h1 { font-size: 23px; margin: 10px 0 8px; }
+.whatif-wait-card p { font-size: 14px; }
+.whatif-wait-card .rec-wait-discover { margin-top: 18px; padding: 16px; }
+.whatif-wait-card .rec-wait-discover h2 { font-size: 15px; margin-bottom: 13px; }
+.whatif-wait-card small { font-size: 12px; }
+@media (max-width: 740px) {
+  .whatif-wait-overlay { padding: 12px; }
+  .whatif-wait-overlay .whatif-wait-card { padding: 20px 15px; max-height: calc(100dvh - 24px); }
+  .whatif-wait-card h1 { font-size: 20px; }
+}

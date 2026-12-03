@@ -719,11 +719,11 @@ function RecommendationLoading({ onBenchmark, error, onRetry, onEdit }) {
   );
 }
 
-function RecommendationNotice({ status, error, onOpen, onDismiss, dismissed }) {
+function RecommendationNotice({ status, error, onOpen, onDismiss, dismissed, whatIf = false }) {
   if (status === 'loading') return (
     <aside className="rec-job-toast" role="status">
       <span className="rec-job-icon"><span className="rec-wait-mini-spin" aria-hidden="true" /></span>
-      <div className="rec-job-copy"><strong>맞춤형 공간 추천 분석 중</strong><p>분석이 완료되면 알려드릴게요.</p></div>
+      <div className="rec-job-copy"><strong>{whatIf ? '조건 변경 분석 중' : '맞춤형 공간 추천 분석 중'}</strong><p>분석이 완료되면 알려드릴게요.</p></div>
     </aside>
   );
   if (dismissed || !['ready', 'error'].includes(status)) return null;
@@ -732,12 +732,35 @@ function RecommendationNotice({ status, error, onOpen, onDismiss, dismissed }) {
     <aside className="rec-job-toast rec-job-toast-action" role={ready ? 'status' : 'alert'}>
       <span className="rec-job-icon" aria-hidden="true">{ready ? <Icon name="check" size={23} /> : '!'}</span>
       <div className="rec-job-copy">
-        <strong>{ready ? '맞춤형 추천 결과가 도착했어요!' : '추천 분석을 완료하지 못했어요.'}</strong>
-        <p>{ready ? '브랜드에 어울리는 팝업 공간을 확인해 보세요.' : error || '추천 화면에서 다시 시도해 주세요.'}</p>
-        <button type="button" className="rec-wait-primary" onClick={onOpen}>{ready ? '추천 결과 확인하기' : '추천 화면으로 돌아가기'} <Icon name="arrow" size={16} /></button>
+        <strong>{whatIf ? (ready ? '조건 변경 분석 결과가 도착했어요!' : '조건 변경 분석을 완료하지 못했어요.') : (ready ? '맞춤형 추천 결과가 도착했어요!' : '추천 분석을 완료하지 못했어요.')}</strong>
+        <p>{ready ? (whatIf ? '변경 전후 추천 결과를 확인해 보세요.' : '브랜드에 어울리는 팝업 공간을 확인해 보세요.') : error || (whatIf ? '조건 변경 화면에서 다시 시도해 주세요.' : '추천 화면에서 다시 시도해 주세요.')}</p>
+        <button type="button" className="rec-wait-primary" onClick={onOpen}>{whatIf ? (ready ? '분석 결과 확인하기' : '조건 변경 화면으로 돌아가기') : (ready ? '추천 결과 확인하기' : '추천 화면으로 돌아가기')} <Icon name="arrow" size={16} /></button>
       </div>
       <button type="button" className="rec-job-close" aria-label="추천 알림 닫기" onClick={onDismiss}>×</button>
     </aside>
+  );
+}
+
+function WhatIfLoadingOverlay({ onBenchmark }) {
+  return (
+    <div className="whatif-wait-overlay">
+      <section className="rec-wait-card whatif-wait-card" aria-labelledby="whatif-wait-title">
+        <div className="rec-wait-animation" aria-hidden="true">
+          <span className="rec-wait-ring" />
+          <span className="rec-wait-core"><Icon name="pin" size={28} /></span>
+        </div>
+        <div role="status">
+          <span className="rec-wait-eyebrow">POPCAST · 조건 변경 시뮬레이션</span>
+          <h1 id="whatif-wait-title">변경된 조건을 분석하고 있어요.</h1>
+          <p>변경하신 출점 조건과 평가 기준을 바탕으로 추천 결과의 변화를 분석하고 있습니다.</p>
+        </div>
+        <div className="rec-wait-discover">
+          <h2>분석을 기다리는 동안, 팝업 트렌드를 살펴볼까요?</h2>
+          <button type="button" className="rec-wait-primary" onClick={onBenchmark}>팝업 벤치마크 둘러보기 <Icon name="arrow" size={17} /></button>
+          <small>벤치마크를 둘러보는 동안에도 분석은 계속됩니다.</small>
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -760,6 +783,15 @@ function App() {
   const [recommendationError, setRecommendationError] = useState('');
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const recommendationInFlight = useRef(false);
+  const [whatIfStatus, setWhatIfStatus] = useState('idle');
+  const [whatIfError, setWhatIfError] = useState('');
+  const [whatIfNoticeDismissed, setWhatIfNoticeDismissed] = useState(false);
+
+  const handleWhatIfStatus = (status, error = '') => {
+    setWhatIfStatus(status);
+    setWhatIfError(error);
+    if (status === 'loading' || status === 'idle') setWhatIfNoticeDismissed(false);
+  };
 
   const goToStep = (step) => {
     setCurrentStep(step);
@@ -775,6 +807,7 @@ function App() {
   const openRecommendation = () => {
     setActiveSection('recommendation');
     setNoticeDismissed(true);
+    if (whatIfStatus !== 'loading') setWhatIfNoticeDismissed(true);
   };
 
   // 기존 서비스 함수와 API 계약을 그대로 사용하고 요청의 소유자만 App으로 이동합니다.
@@ -860,10 +893,12 @@ function App() {
     };
     setRecommendationSnapshot(baseline);
     setWhatIfBaseline(baseline);
+    handleWhatIfStatus('idle');
     goToStep(4);
   };
 
   const backFromWhatIf = () => {
+    handleWhatIfStatus('idle');
     // 변경 전 추천 결과 그대로 돌아갑니다. 분석을 다시 실행하지 않습니다.
     if (whatIfBaseline) setRecommendationSnapshot(whatIfBaseline);
     goToStep(3);
@@ -871,6 +906,7 @@ function App() {
 
   const applyWhatIf = (updatedResult) => {
     if (!updatedResult?.recommendation_id || !updatedResult?.hard_filters || !updatedResult?.soft_filters) return;
+    handleWhatIfStatus('idle');
     // 새 추천 결과뿐 아니라 입력 조건과 중요도 설정도 함께 동기화합니다.
     setFilters(updatedResult.hard_filters);
     setSoftFilters(updatedResult.soft_filters);
@@ -917,6 +953,12 @@ function App() {
               {recommendationStatus === 'loading' ? '공간 추천 분석 중' : recommendationStatus === 'ready' ? '추천 결과 확인' : '추천 분석 다시 시도'}
             </button>
           )}
+          {activeSection === 'benchmark' && currentStep === 4 && whatIfStatus !== 'idle' && (
+            <button type="button" className="rec-job-nav" onClick={() => { openRecommendation(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+              {whatIfStatus === 'loading' ? <span className="rec-wait-mini-spin" aria-hidden="true" /> : <Icon name={whatIfStatus === 'ready' ? 'check' : 'arrow'} size={16} />}
+              {whatIfStatus === 'loading' ? '조건 변경 분석 중' : whatIfStatus === 'ready' ? '분석 결과 확인' : '조건 변경 다시 시도'}
+            </button>
+          )}
         </div>
       </header>
 
@@ -944,8 +986,12 @@ function App() {
             />
           )}
         </main>
-      ) : (
-      <main className={`page-content ${currentStep === 3 ? 'page-content-results' : currentStep === 4 ? 'page-content-whatif' : currentStep === 5 ? 'page-content-tradeoff' : ''}`}>
+      ) : null}
+      {(activeSection === 'recommendation' || (currentStep === 4 && whatIfBaseline)) && (
+      <main key="recommendation-main" hidden={activeSection !== 'recommendation'}
+        style={activeSection !== 'recommendation' ? { display: 'none' } : undefined}
+        inert={activeSection === 'recommendation' && currentStep === 4 && whatIfStatus === 'loading' ? true : undefined}
+        className={`page-content ${currentStep === 3 ? 'page-content-results' : currentStep === 4 ? 'page-content-whatif' : currentStep === 5 ? 'page-content-tradeoff' : ''}`}>
         {currentStep < 3 && (currentStep === 1 ? (
           <div className="hero-heading">
             <span className="hero-eyebrow">데이터 기반 팝업스토어 공간 추천 및 출점 의사결정 지원 시스템</span>
@@ -998,6 +1044,8 @@ function App() {
             baseline={whatIfBaseline}
             onBack={backFromWhatIf}
             onApply={applyWhatIf}
+            onAnalysisStatus={handleWhatIfStatus}
+            isActive={activeSection === 'recommendation'}
           />
         )}
         {currentStep === 5 && tradeOffBaseline && tradeOffSelection.length === 2 && (
@@ -1008,6 +1056,19 @@ function App() {
           />
         )}
       </main>
+      )}
+      {activeSection === 'recommendation' && currentStep === 4 && whatIfStatus === 'loading' && (
+        <WhatIfLoadingOverlay onBenchmark={openBenchmark} />
+      )}
+      {activeSection === 'benchmark' && currentStep === 4 && (
+        <RecommendationNotice
+          whatIf
+          status={whatIfStatus}
+          error={whatIfError}
+          dismissed={whatIfNoticeDismissed}
+          onOpen={() => { openRecommendation(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          onDismiss={() => setWhatIfNoticeDismissed(true)}
+        />
       )}
       {activeSection === 'benchmark' && currentStep === 3 && (
         <RecommendationNotice
