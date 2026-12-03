@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   createWhatIfAnalysis,
   explainWhatIfSpace,
@@ -1111,6 +1111,8 @@ export default function WhatIfAnalysis({
   baseline,
   onBack,
   onApply,
+  onAnalysisStatus,
+  isActive = true,
 }) {
   const [hard, setHard] = useState(() =>
     copyHard(baseline.hard_filters)
@@ -1127,10 +1129,11 @@ export default function WhatIfAnalysis({
   const [selectedSpaceId, setSelectedSpaceId] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const analysisInFlight = useRef(false);
 
   useEffect(() => {
-    if (scenario) window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [scenario]);
+    if (scenario && isActive) window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [scenario, isActive]);
 
   const request = useMemo(
     () => makePayload(baseline, hard, soft),
@@ -1147,6 +1150,8 @@ export default function WhatIfAnalysis({
   // ----------------------------------------------------------
 
   const changeHard = (key, value) => {
+    if (analysisInFlight.current) return;
+    onAnalysisStatus?.('idle');
     const next = { ...hard, [key]: value };
 
     if (
@@ -1213,6 +1218,8 @@ export default function WhatIfAnalysis({
   // ----------------------------------------------------------
 
   const toggleCriterion = (id) => {
+    if (analysisInFlight.current) return;
+    onAnalysisStatus?.('idle');
     if (!isEligible(id, hard)) return;
 
     const selected = soft.selected.includes(id)
@@ -1234,6 +1241,8 @@ export default function WhatIfAnalysis({
   };
 
   const moveCriterion = (index, direction) => {
+    if (analysisInFlight.current) return;
+    onAnalysisStatus?.('idle');
     const nextIndex = index + direction;
 
     if (
@@ -1257,6 +1266,8 @@ export default function WhatIfAnalysis({
   };
 
   const changeGap = (index, value) => {
+    if (analysisInFlight.current) return;
+    onAnalysisStatus?.('idle');
     setSoft((prev) => ({
       ...prev,
       importance_gaps: prev.importance_gaps.map(
@@ -1272,6 +1283,8 @@ export default function WhatIfAnalysis({
   // 개최 이력의 평가 방향만 변경해도 What-if 분석 대상으로 인식합니다.
   // 나머지 Soft Filter 및 CSR 순위/중요도 차이는 그대로 유지합니다.
   const changePopupHistoryDirection = (direction) => {
+    if (analysisInFlight.current) return;
+    onAnalysisStatus?.('idle');
     if (!['frequent', 'rare'].includes(direction)) return;
     if (!soft.selected.includes('popup_history')) return;
     if (soft.popup_history_direction === direction) return;
@@ -1290,6 +1303,8 @@ export default function WhatIfAnalysis({
   // ----------------------------------------------------------
 
   const editConditions = () => {
+    if (analysisInFlight.current) return;
+    onAnalysisStatus?.('idle');
     setScenario(null);
     setSelectedSpaceId(null);
     setSpaceLLMLoading(false);
@@ -1297,6 +1312,8 @@ export default function WhatIfAnalysis({
   };
 
   const reset = () => {
+    if (analysisInFlight.current) return;
+    onAnalysisStatus?.('idle');
     setHard(copyHard(baseline.hard_filters));
     setSoft(copySoft(baseline.soft_filters));
     setScenario(null);
@@ -1305,6 +1322,7 @@ export default function WhatIfAnalysis({
   };
 
   const analyze = async () => {
+    if (analysisInFlight.current) return;
     const validationMessage = validate(hard, soft);
 
     if (validationMessage) {
@@ -1321,7 +1339,9 @@ export default function WhatIfAnalysis({
 
     setError('');
     setSpaceLLMLoading(false);
+    analysisInFlight.current = true;
     setLoading(true);
+    onAnalysisStatus?.('loading');
     setScenario(null);
     setSelectedSpaceId(null);
 
@@ -1331,6 +1351,9 @@ export default function WhatIfAnalysis({
         baseline
       );
 
+      if (!next?.updated_recommendation || !next?.candidate_comparison || !Array.isArray(next?.rank_changes)) {
+        throw new Error('분석 결과 형식이 올바르지 않습니다.');
+      }
       setScenario(next);
 
       // 변경 후 첫 번째 추천 공간을 기본 선택
@@ -1338,11 +1361,13 @@ export default function WhatIfAnalysis({
         next?.updated_recommendation?.recommendations?.[0];
 
       setSelectedSpaceId(firstSpace?.space_id ?? null);
+      onAnalysisStatus?.('ready');
     } catch (e) {
-      setError(
-        e.message || '분석 결과를 불러오지 못했습니다.'
-      );
+      const message = e?.message || '분석 결과를 불러오지 못했습니다.';
+      setError(message);
+      onAnalysisStatus?.('error', message);
     } finally {
+      analysisInFlight.current = false;
       setLoading(false);
     }
   };
@@ -1480,7 +1505,7 @@ useEffect(() => {
               조건 다시 변경하기
             </button>
           )}
-          <button className="whatif-back" type="button" onClick={onBack}>
+          <button className="whatif-back" type="button" disabled={loading} onClick={onBack}>
             ← 추천 결과로 돌아가기
           </button>
         </div>
