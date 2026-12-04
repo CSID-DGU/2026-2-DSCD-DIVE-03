@@ -1,11 +1,11 @@
-import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
-import inputImage from '../assets/tutorial/deployment-hd/input.png';
-import criteriaImage from '../assets/tutorial/deployment-hd/criteria.png';
-import resultsImage from '../assets/tutorial/deployment-hd/results.png';
-import whatifInputImage from '../assets/tutorial/deployment-hd/whatifInput.png';
-import whatifResultImage from '../assets/tutorial/deployment-hd/whatifResult.png';
-import comparePickImage from '../assets/tutorial/deployment-hd/comparePick.png';
-import compareResultImage from '../assets/tutorial/deployment-hd/compareResult.png';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import inputImage from '../assets/tutorial/deployment-hd/input.webp';
+import criteriaImage from '../assets/tutorial/deployment-hd/criteria.webp';
+import resultsImage from '../assets/tutorial/deployment-hd/results.webp';
+import whatifInputImage from '../assets/tutorial/deployment-hd/whatifInput.webp';
+import whatifResultImage from '../assets/tutorial/deployment-hd/whatifResult.webp';
+import comparePickImage from '../assets/tutorial/deployment-hd/comparePick.webp';
+import compareResultImage from '../assets/tutorial/deployment-hd/compareResult.webp';
 import './TutorialPage.css';
 
 const captures = {
@@ -187,6 +187,8 @@ export default function TutorialPage({ onOpenRecommendation }) {
   const [mode, setMode] = useState('open');
   const sceneRef = useRef(null);
   const screenRef = useRef(null);
+  const imageRef = useRef(null);
+  const preparedImageRef = useRef(null);
   const cardRef = useRef(null);
   const pageHeading = useRef(null);
   const cardHeading = useRef(null);
@@ -196,8 +198,39 @@ export default function TutorialPage({ onOpenRecommendation }) {
   const maskId = useId();
   const step = steps[current];
   const capture = captures[step.source];
+  const nextStep = steps.slice(current + 1).find(candidate => candidate.source !== step.source);
+  const nextCaptureSrc = nextStep ? captures[nextStep.source].src : null;
   const isOpen = mode === 'open';
   const isLast = current === steps.length - 1;
+
+  useEffect(() => {
+    if (!isOpen || !nextCaptureSrc) {
+      preparedImageRef.current = null;
+      return;
+    }
+
+    const currentImage = imageRef.current;
+    if (!currentImage) return;
+
+    function prepareNextCapture() {
+      if (preparedImageRef.current?.getAttribute('src') === nextCaptureSrc) return;
+
+      const image = new Image();
+      image.fetchPriority = 'low';
+      image.src = nextCaptureSrc;
+      preparedImageRef.current = image;
+      image.decode().catch(() => {
+        if (preparedImageRef.current === image) preparedImageRef.current = null;
+      });
+    }
+
+    if (currentImage.complete && currentImage.naturalWidth > 0) {
+      prepareNextCapture();
+    } else {
+      currentImage.addEventListener('load', prepareNextCapture, { once: true });
+    }
+    return () => currentImage.removeEventListener('load', prepareNextCapture);
+  }, [isOpen, nextCaptureSrc]);
 
   const placeCard = useCallback(() => {
     const scene = sceneRef.current;
@@ -343,7 +376,7 @@ export default function TutorialPage({ onOpenRecommendation }) {
       >
         <figure className="tutorial-screen" ref={screenRef} aria-label="POPCAST 배포 화면 캡처">
           <img
-            src={capture.src} width={capture.width} height={capture.height} alt={step.alt}
+            ref={imageRef} src={capture.src} width={capture.width} height={capture.height} alt={step.alt}
             decoding="sync" onLoad={placeCard}
           />
           {isOpen && <Spotlight maskId={maskId} capture={capture} highlights={step.highlights} />}
