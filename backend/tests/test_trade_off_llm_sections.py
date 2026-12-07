@@ -92,7 +92,7 @@ def test_three_cards_and_additional_considerations_unchanged(monkeypatch):
     }
     system_prompt = requests[0]["messages"][0]["content"]
     assert "추가" in system_prompt or "additional_considerations" in system_prompt
-    assert "CSR 최우선" in system_prompt
+    assert "반영 비율" in system_prompt
 
 
 def test_duplicate_heading_removed_and_numeric_data_kept(monkeypatch):
@@ -143,3 +143,77 @@ def test_repeated_heading_in_middle_does_not_create_duplicate_section(monkeypatc
         assert result["summary"].count(heading) == 1
     assert "0.1588점 높아 공간 A를 추천합니다" in result["summary"]
     assert result["summary"].count("89.2157") >= 1
+
+
+def test_user_friendly_ui_terminology():
+    from app.services.trade_off_llm import _normalize_ui_terms
+
+    original = (
+        "종합 적합도는 82.2943점이며, "
+        "CSR 가중치가 37.84%입니다. "
+        "가중 기여도 차이는 1.7점입니다. "
+        "What-if와 Trade-off를 확인하세요. "
+        "대관료 적합도 점수는 90점입니다."
+    )
+
+    result = _normalize_ui_terms(original)
+
+    # 사용자 친화적 용어 적용 확인
+    assert "종합 추천 점수" in result
+    assert "반영 비율" in result
+    assert "반영 점수" in result
+    assert "조건 변경 시뮬레이션" in result
+    assert "공간별 장단점 비교" in result
+
+    # 기존 수치 유지 확인
+    assert "82.2943" in result
+    assert "37.84%" in result
+    assert "1.7" in result
+    assert "90점" in result
+
+    # 공식 평가요소명 유지 확인
+    assert "대관료 적합도" in result
+
+    # 기존 전문 용어 제거 확인
+    for term in (
+        "CSR",
+        "가중치",
+        "기여도",
+        "종합 적합도",
+        "What-if",
+        "Trade-off",
+    ):
+        assert term not in result
+
+def test_repeated_priority_phrases_removed():
+    from app.services.trade_off_llm import (
+        _remove_repeated_priority_phrases,
+    )
+
+    cases = [
+        (
+            "적합도 우선이라면",
+            "적합도를 우선하면 종합 추천 점수가 높은 A를 추천합니다.",
+            "종합 추천 점수가 높은 A를 추천합니다.",
+        ),
+        (
+            "비용 우선이라면",
+            "A가 1,350,000원 저렴하므로 비용을 우선하면 A를 추천합니다.",
+            "A가 1,350,000원 저렴하므로 A를 추천합니다.",
+        ),
+        (
+            "종합적으로는",
+            "종합적으로 보면 A의 종합 추천 점수가 높습니다.",
+            "A의 종합 추천 점수가 높습니다.",
+        ),
+        (
+            "종합적으로는",
+            "비용을 우선하면 A를, 면적을 우선하면 B를 추천합니다.",
+            "비용을 우선하면 A를, 면적을 우선하면 B를 추천합니다.",
+        ),
+    ]
+
+    for heading, original, expected in cases:
+        assert _remove_repeated_priority_phrases(
+            original, heading
+        ) == expected

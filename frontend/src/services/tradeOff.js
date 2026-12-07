@@ -30,7 +30,7 @@ export async function createTradeOffAnalysis(payload, baselineRecommendation) {
       const detail = typeof result?.detail === 'string' ? result.detail : null;
       const message = response.status === 404
         ? detail || '추천 결과가 만료되었습니다. 추천을 다시 실행해 주세요.'
-        : detail || `Trade-off API 오류 (${response.status}). 잠시 후 다시 시도해 주세요.`;
+        : detail || `공간별 장단점 비교 중 오류가 발생했습니다 (${response.status}). 잠시 후 다시 시도해 주세요.`;
       const error = new Error(message);
       error.status = response.status;
       throw error;

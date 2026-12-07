@@ -123,14 +123,17 @@ def _facts(result: dict) -> dict:
         "similar_factor_scores_within_0_1_points": similar,
         "main_differentiating_factors_by_weighted_gap": divergent[:3],
         "importance_note": (
-            "가중치는 사용자의 평가요소 순위 및 중요도 차이를 반영한 CSR 결과입니다. "
-            "가중치가 클수록 현재 계산에서 중요하게 반영되었으며, "
+            "반영 비율은 사용자가 설정한 평가요소 순위 및 "
+            "중요도 차이를 바탕으로 산출된 값입니다. "
+            "반영 비율이 높을수록 종합 추천 점수에 "
+            "더 큰 영향을 줍니다. "
             "동률일 때 원래 입력 순서를 단정할 수 없습니다."
         ),
         "available_follow_up": (
             "POPCAST에서 평가요소의 순위·중요도 차이 또는 예산을 변경한 뒤 "
             "추천을 다시 실행해 후보와 순위 차이를 비교할 수 있습니다. "
-            "What-if API의 실제 가용성은 이 결과로 확인되지 않았습니다."
+            "조건 변경 시뮬레이션 기능의 실제 사용 가능 여부는 "
+            "이 결과만으로 확인되지 않았습니다."
         ),
     }
 
@@ -161,6 +164,118 @@ def _replace_factor_codes(value: str) -> str:
         return label + correct.get(particle, particle)
 
     return re.sub(pattern, replacement, value)
+
+
+def _normalize_ui_terms(value: str) -> str:
+    """사용자에게 노출되는 전문 용어를 친화적인 표현으로 변경합니다."""
+
+    replacements = (
+        ("종합 적합도 점수", "종합 추천 점수"),
+        ("종합 적합도", "종합 추천 점수"),
+        ("종합적합도", "종합 추천 점수"),
+        ("종합 점수", "종합 추천 점수"),
+        ("종합점수", "종합 추천 점수"),
+        ("최종 점수", "종합 추천 점수"),
+        ("최종점수", "종합 추천 점수"),
+        ("가중 기여도", "반영 점수"),
+        ("가중기여도", "반영 점수"),
+        ("CSR 가중치", "반영 비율"),
+        ("CSR 최우선 기준", "반영 비율이 가장 높은 기준"),
+        ("가중치", "반영 비율"),
+        ("기여도", "반영 점수"),
+        ("적합도 적합도", "적합도"),
+    )
+
+    for old, new in replacements:
+        value = value.replace(old, new)
+
+    value = re.sub(
+        r"What[- ]?if",
+        "조건 변경 시뮬레이션",
+        value,
+        flags=re.IGNORECASE,
+    )
+
+    value = re.sub(
+        r"Trade[- ]?off",
+        "공간별 장단점 비교",
+        value,
+        flags=re.IGNORECASE,
+    )
+
+    # 용어 변경에 따른 조사 보정
+    corrections = (
+        ("종합 추천 점수이", "종합 추천 점수가"),
+        ("반영 비율가", "반영 비율이"),
+        ("반영 비율는", "반영 비율은"),
+        ("반영 비율를", "반영 비율을"),
+        ("반영 비율와", "반영 비율과"),
+        ("반영 점수은", "반영 점수는"),
+        ("반영 점수을", "반영 점수를"),
+        ("조건 변경 시뮬레이션와", "조건 변경 시뮬레이션과"),
+    )
+
+    for old, new in corrections:
+        value = value.replace(old, new)
+
+    return value
+
+
+def _remove_repeated_priority_phrases(value: str, heading: str) -> str:
+    """추천 문단 제목과 동일한 의미의 중복 표현을 제거합니다."""
+
+    patterns = {
+        "적합도 우선이라면": (
+            r"(?:적합도|종합 추천 점수|추천 점수)"
+            r"(?:를|을)?\s*(?:더\s*)?"
+            r"(?:우선(?:시)?하(?:면|는\s*경우|ㄴ다면)|"
+            r"우선이라면|중시한다면|중시하면|"
+            r"중요하게\s*생각한다면)"
+        ),
+        "비용 우선이라면": (
+            r"(?:비용|대관료|등록 대관료)"
+            r"(?:를|을)?\s*(?:더\s*)?"
+            r"(?:우선(?:시)?하(?:면|는\s*경우|ㄴ다면)|"
+            r"우선이라면|중시한다면|중시하면|"
+            r"중요하게\s*생각한다면)"
+        ),
+        "종합적으로는": (
+            r"종합적으로(?:는|\s*보면|\s*판단하면|"
+            r"\s*고려하면|\s*판단할\s*때)?"
+        ),
+    }
+
+    # 문단 제목의 정확한 반복은 기존과 동일하게 제거
+    value = re.sub(
+        re.escape(heading) + r"\s*[,，:：]?\s*",
+        "",
+        value
+    ).strip()
+
+    pattern = patterns.get(heading)
+
+    if not pattern:
+        return value
+
+    # 문단 시작 부분에서 제목과 의미가 같은 표현 제거
+    value = re.sub(
+        r"^(?:" + pattern + r")[,，:：]?\s*",
+        "",
+        value
+    ).strip()
+
+    # 추천 결론 직전의 불필요한 관점 반복 제거
+    if heading != "종합적으로는":
+        value = re.sub(
+            pattern
+            + r"[,，]?\s*(?=(?:공간\s*)?[AB](?:을|를|가|이|의))",
+            "",
+            value
+        ).strip()
+
+    return value
+
+
 
 def add_llm_explanation(result: dict) -> dict:
     """Enrich result in place and return it; preserve fixed numeric fields."""
@@ -239,7 +354,16 @@ def add_llm_explanation(result: dict) -> dict:
     "가격이 없거나 같다면 없는 가격을 만들거나 저렴한 공간을 임의로 고르지 마세요. "
     "overall_recommendation은 '종합적으로' 관점의 추천 내용입니다. 종합점수 우위와 등록 대관료 우위의 상충 여부를 "
     "두 공간의 실제 점수·가격 차이로 비교하고, 무엇을 중요하게 생각할 때 각각 어느 공간을 선택하면 좋은지 1~2문장으로 작성하세요. "
-    "세 추천 필드에는 '적합도 우선이라면', '비용 우선이라면', '종합적으로는'이라는 제목 문구를 넣지 마세요. "
+    "세 추천 필드의 제목은 백엔드에서 자동으로 추가합니다. "
+    "따라서 각 필드에는 제목 없이 비교 근거와 추천 결론만 작성하세요. "
+    "'적합도 우선이라면', '적합도를 우선하면', "
+    "'적합도를 중시한다면', '추천 점수를 우선하면', "
+    "'비용 우선이라면', '비용을 우선하면', "
+    "'비용을 중시한다면', '종합적으로는', "
+    "'종합적으로 보면' 등 각 문단의 제목과 동일한 의미의 표현을 반복하지 마세요. "
+    "각 추천 문단은 구체적인 점수 또는 비용 비교 근거로 바로 시작하세요. "
+    "이미 제목에서 제시한 추천 관점을 본문에서 불필요하게 반복하지 마세요. "
+    "단, 종합 추천 문단에서 서로 다른 선택 조건을 설명하는 데 필요한 표현은 유지하세요. "
     "백엔드가 이 세 필드를 정확한 제목으로 나누어 화면에 표시합니다. "
     "세 추천 필드는 각각 자연스러운 한국어 1~2문장으로 쓰며, 추측하거나 없는 비교 수치를 만들지 마세요. "
     "대관료 적합도 점수(0~100점)와 실제 등록 대관료(원)는 구분하고, 출점 비용이나 매출 효과는 추정하지 마세요. "
@@ -262,6 +386,16 @@ def add_llm_explanation(result: dict) -> dict:
     "summary는 1~2문장, 세 추천 필드는 각각 1~2문장, additional_considerations는 기존처럼 약 250~850자로 작성하고, "
     "같은 근거를 반복하지 마세요. 각 값은 반드시 내용이 있는 문자열이어야 합니다. "
     "각 필드를 자연스럽고 간결하게 쓰고, summary와 세 추천 필드 및 additional_considerations의 내용을 반복하지 마세요."
+    "사용자가 이해하기 쉬운 용어를 일관되게 사용하세요. "
+    "전체 공간의 최종 평가 점수는 반드시 '종합 추천 점수'라고 표현하세요. "
+    "CSR 가중치 또는 가중치는 반드시 '반영 비율'이라고 표현하세요. "
+    "가중 기여도 또는 기여도는 반드시 '반영 점수'라고 표현하세요. "
+    "What-if는 '조건 변경 시뮬레이션', "
+    "Trade-off는 '공간별 장단점 비교'라고 표현하세요. "
+    "사용자에게 제공하는 모든 설명에서 CSR, 가중치, 기여도, "
+    "종합 적합도 등의 기존 전문 용어를 사용하지 마세요. "
+    "단, 대관료 적합도와 공간 면적 적합도 등 "
+    "공식 평가요소명은 변경하지 마세요. "
 )},
                         {"role": "user", "content": json.dumps(_facts(result), ensure_ascii=False)},
                     ],
@@ -304,7 +438,9 @@ def add_llm_explanation(result: dict) -> dict:
                         # Remove ALL repeats of this section's own heading before assembly;
                         # otherwise a text-based frontend could split the sentence in two.
                         clean = _replace_factor_codes(value.strip())
-                        clean = re.sub(re.escape(heading) + r"\s*[,，:：]?\s*", "", clean).strip()
+                        clean = _normalize_ui_terms(clean)
+                        clean = _remove_repeated_priority_phrases(clean, heading)
+
                         parts.append(f"{heading}, {clean}")
                     intro = re.split(r"적합도 우선이라면|비용 우선이라면|종합적으로는", summary, maxsplit=1)[0].strip()
                     summary = "\n\n".join([intro, *parts])
@@ -316,8 +452,10 @@ def add_llm_explanation(result: dict) -> dict:
                 result["llm_status"] = "unavailable"
                 return result
 
-    result["summary"] = summary
-    result["additional_considerations"] = considerations
+    result["summary"] = _normalize_ui_terms(summary)
+    result["additional_considerations"] = _normalize_ui_terms(
+        considerations
+    )
     result["summary_source"] = "llm"
     result["llm_status"] = "success"
     return result

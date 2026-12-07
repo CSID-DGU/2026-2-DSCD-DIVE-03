@@ -28,6 +28,7 @@ def _rounded(value: float) -> float:
 
 def _main_arguments(space, rival, comparisons, popup_history_direction="frequent"):
     space_id, rival_id = space["space_id"], rival["space_id"]
+
     differences = [
         (
             row["factor"],
@@ -36,19 +37,34 @@ def _main_arguments(space, rival, comparisons, popup_history_direction="frequent
         )
         for row in comparisons
     ]
-    positives = sorted((item for item in differences if item[1] > 1e-6), key=lambda x: (-x[2], -x[1]))[:3]
-    negatives = sorted((item for item in differences if item[1] < -1e-6), key=lambda x: (x[2], x[1]))[:3]
+
+    positives = sorted(
+        (item for item in differences if item[1] > 1e-6),
+        key=lambda x: (-x[2], -x[1])
+    )[:3]
+
+    negatives = sorted(
+        (item for item in differences if item[1] < -1e-6),
+        key=lambda x: (x[2], x[1])
+    )[:3]
 
     def describe(item, positive):
         factor, score_delta, contribution_delta = item
         label = FACTOR_LABELS.get(factor, factor)
+
         if factor == "popup_history":
-            label += " (적게 개최된 지역 선호)" if popup_history_direction == "rare" else " (많이 개최된 지역 선호)"
+            label += (
+                " (적게 개최된 지역 선호)"
+                if popup_history_direction == "rare"
+                else " (많이 개최된 지역 선호)"
+            )
+
         verb = "높음" if positive else "낮음"
+
         return (
-            f"{label} 적합도가 상대 공간보다 "
+            f"{label} 점수가 상대 공간보다 "
             f"{abs(score_delta):.1f}점 {verb} "
-            f"(가중 기여도 차이 {abs(contribution_delta):.1f}점)"
+            f"(반영 점수 차이 {abs(contribution_delta):.1f}점)"
         )
 
     return {
@@ -102,7 +118,10 @@ def compare_recommendations(recommendation: dict, space_ids: list[str]) -> dict:
             raise ValueError(f"{factor} 점수 범위가 잘못되었습니다.")
         # Values returned by the recommendation API have 4 decimal places.
         if abs(a_score * weight - a_contrib) > 0.02 or abs(b_score * weight - b_contrib) > 0.02:
-            raise ValueError(f"{factor} 기여도와 CSR 가중치가 일치하지 않습니다.")
+            raise ValueError(
+                 f"{FACTOR_LABELS.get(factor, factor)}의 반영 점수가 "
+                 f"평가 점수 및 반영 비율과 일치하지 않습니다."
+        )
         factor_comparison.append({
             "factor": factor,
             "weight": _rounded(weight),
@@ -127,12 +146,12 @@ def compare_recommendations(recommendation: dict, space_ids: list[str]) -> dict:
     biggest = ranked_factors[0]
     leader = a if a_final > b_final else b if b_final > a_final else None
     headline = (
-        f"{leader['name']}의 종합 적합도가 상대 공간보다 {abs(a_final - b_final):.1f}점 높습니다."
-        if leader else "두 공간의 종합 적합도가 같습니다."
+        f"{leader['name']}의 종합 추천 점수가 상대 공간보다 {abs(a_final - b_final):.1f}점 높습니다."
+        if leader else "두 공간의 종합 추천 점수가 같습니다."
     )
     top_sentence = (
-        f"점수 차이에 가장 크게 기여한 평가요소는 {FACTOR_LABELS.get(biggest['factor'], biggest['factor'])}이며, "
-        f"두 공간의 기여도 차이는 {abs(biggest['contribution_difference']):.1f}점입니다."
+        f"종합 추천 점수 차이에 가장 큰 영향을 준 평가요소는 {FACTOR_LABELS.get(biggest['factor'], biggest['factor'])}이며, "
+        f"두 공간의 반영 점수 차이는 {abs(biggest['contribution_difference']):.1f}점입니다."
     )
     summary = f"{headline} {top_sentence} 각 공간의 평가요소별 강점과 약점 및 등록 대관료·면적을 함께 비교해 주세요."
 

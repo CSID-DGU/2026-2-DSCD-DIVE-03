@@ -71,7 +71,7 @@ function FactorRow({ entry, a, b, weights, popupHistoryDirection = 'frequent' })
   return (
     <div className="tradeoff-factor-row">
       <div className={`tradeoff-factor-side ${winner === a.space_id ? 'is-best' : ''}`}>
-        <div className="tradeoff-factor-numbers"><b>{formatScore(aScore)}점</b><span>기여 {formatScore(aContribution)}점</span></div>
+        <div className="tradeoff-factor-numbers"><b>{formatScore(aScore)}점</b><span>반영 점수 {formatScore(aContribution)}점</span></div>
         <div className="tradeoff-factor-track"><span style={{ width: `${safeScore(aScore)}%` }} /></div>
       </div>
       <div className="tradeoff-factor-middle">
@@ -80,7 +80,7 @@ function FactorRow({ entry, a, b, weights, popupHistoryDirection = 'frequent' })
         <small>{winner === null ? '동점' : winner === a.space_id ? '공간 A 적합' : '공간 B 적합'}</small>
       </div>
       <div className={`tradeoff-factor-side ${winner === b.space_id ? 'is-best' : ''}`}>
-        <div className="tradeoff-factor-numbers"><b>{formatScore(bScore)}점</b><span>최종 점수 반영 {formatScore(bContribution)}점</span></div>
+        <div className="tradeoff-factor-numbers"><b>{formatScore(bScore)}점</b><span>반영 점수 {formatScore(bContribution)}점</span></div>
         <div className="tradeoff-factor-track"><span style={{ width: `${safeScore(bScore)}%` }} /></div>
       </div>
     </div>
@@ -142,7 +142,7 @@ export default function TradeOffAnalysis({ baseline, spaceIds, onBack }) {
         <button type="button" className="tradeoff-back" onClick={onBack}>← 추천 결과로 돌아가기</button>
       </div>
 
-      <div className="tradeoff-demo-note" role="note"><b>{mock ? 'MOCK DEMO' : 'TRADE-OFF'}</b><span>{mock ? '비교 공간 정보는 최종 CSV 기반입니다. 점수·가중치·장단점은 현재 추천 Mock을 재사용하며 실제 AI 분석이나 예약 가능 여부 검증 결과가 아닙니다.' : '추천 결과의 동일한 평가 기준으로 공간 두 곳을 비교합니다. 실제 대관 조건은 별도로 확인해 주세요.'}</span></div>
+      <div className="tradeoff-demo-note" role="note"><b>{mock ? '데모 모드' : '공간별 장단점 비교'}</b><span>{mock  ? '예시 추천 결과를 기반으로 두 공간의 평가 점수, 반영 비율 및 장단점을 비교합니다. 실제 AI 분석이나 예약 가능 여부 검증 결과는 아닙니다.' : '추천 결과와 동일한 평가 기준 및 반영 비율을 적용해 두 공간을 비교합니다. 실제 대관 조건은 별도로 확인해 주세요.'}</span></div>
       {loading && <div className="tradeoff-loading" role="status" aria-live="polite"><strong>선택한 두 공간을 비교하고 있어요…</strong><small>AI 종합 설명 생성 시 잠시 더 걸릴 수 있습니다.</small></div>}
       {!loading && error && <div className="tradeoff-error" role="alert"><h2>비교 분석을 불러오지 못했어요.</h2><p>{error.message}</p><div className="tradeoff-error-actions">{error.status !== 404 && <button type="button" onClick={() => setRetryCount((count) => count + 1)}>다시 시도하기</button>}<button type="button" onClick={onBack}>추천 결과로 돌아가기</button></div>{error.status === 404 && <small>추천 결과가 만료되었을 수 있습니다. 추천을 새로 실행해 주세요.</small>}</div>}
       {!loading && !error && analysis && (!a || !b) && <div className="tradeoff-error" role="alert"><h2>비교할 공간 정보가 부족해요.</h2><button type="button" onClick={onBack}>추천 결과로 돌아가기</button></div>}
@@ -161,7 +161,7 @@ export default function TradeOffAnalysis({ baseline, spaceIds, onBack }) {
             <div className="tradeoff-panel-title"><div><span>01 · 점수 비교</span><h2 id="tradeoff-factor-title">항목별 평가 점수 및 반영 점수 비교</h2><p>두 공간의 동일 평가요소를 100점 만점으로 비교해요. 선택한 평가요소만 나타납니다.</p></div><span className="tradeoff-factor-count">{analysis.factor_comparison?.length || 0}개 평가요소</span></div>
             <div className="tradeoff-factor-header"><b>공간 A · {a.name}</b><span>평가 기준</span><b>공간 B · {b.name}</b></div>
             {analysis.factor_comparison?.length ? analysis.factor_comparison.map((entry) => <FactorRow key={entry.factor} entry={entry} a={a} b={b} weights={analysis.weights} popupHistoryDirection={popupHistoryDirection}/>) : <p className="tradeoff-no-factors">비교할 평가요소가 없어요.</p>}
-            <p className="tradeoff-footnote">* 각 항목은 100점 만점으로 평가되며, 중요도 반영 비율에 따라 최종 추천 점수에 반영됩니다. {mock ? 'Mock 추천 점수를 사용합니다.' : '실제 추천 엔진에서 반환된 점수입니다.'}</p>
+            <p className="tradeoff-footnote"> * 각 평가요소의 점수는 100점 만점이며, 평가 점수에 반영 비율을 곱한 값이 반영 점수입니다. 각 항목의 반영 점수를 합산해 종합 추천 점수를 산출합니다. {mock  ? ' 예시 추천 점수를 사용합니다.' : ' 실제 추천 결과를 기반으로 비교합니다.'}</p>
           </section>
           <section className="tradeoff-panel" aria-labelledby="tradeoff-pros-title">
             <div className="tradeoff-panel-title"><div><span>02 · 상대적 장단점</span><h2 id="tradeoff-pros-title">어떤 공간이 어떤 기준에서 유리할까요?</h2><p>선택한 두 공간의 평가요소 점수 차이를 바탕으로 정리했어요.</p></div></div>

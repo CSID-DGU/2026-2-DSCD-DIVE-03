@@ -45,7 +45,13 @@ def stub(monkeypatch, body, *, finish_reason="stop", refusal=None):
 
 
 def test_schema_and_existing_quantitative_values_preserved(monkeypatch):
+    monkeypatch.setattr(
+        trade_off_llm,
+        "load_dotenv",
+        lambda *args, **kwargs: None
+    )
     monkeypatch.delenv("POPCAST_TRADEOFF_LLM_MODEL", raising=False)
+
     calls = stub(monkeypatch, {
         "summary": "적합도 우선이라면 공간 A는 80점, 공간 B는 79점으로 A가 1점 앞섭니다.",
         "additional_considerations": "현재 CSR 가중치가 높은 대관료 적합도를 비교하고 중요도를 조정해보세요.",
