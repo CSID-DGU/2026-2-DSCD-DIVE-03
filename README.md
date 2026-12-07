@@ -146,7 +146,8 @@
 <img src="docs/readme/09-tutorial.png" alt="튜토리얼" width="950" />
 
 > **서비스 바로가기:** [http://16.179.70.86/](http://16.179.70.86/)
-
+>
+> **시연 영상:** [https://www.youtube.com/watch?v=yTTboxfcXa8](https://www.youtube.com/watch?v=yTTboxfcXa8)
 ---
 
 ## 🏗 시스템 아키텍처
