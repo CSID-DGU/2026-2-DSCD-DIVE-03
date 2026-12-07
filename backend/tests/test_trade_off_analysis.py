@@ -54,7 +54,7 @@ def test_unregistered_space_or_bad_contribution_rejected():
         compare_recommendations(recommendation(), ["A", "random"])
     invalid = deepcopy(recommendation())
     invalid["recommendations"][0]["contributions"]["target_ratio"] = 0
-    with pytest.raises(ValueError, match="CSR"):
+    with pytest.raises(ValueError, match="반영 비율"):
         compare_recommendations(invalid, ["A", "B"])
 
 
