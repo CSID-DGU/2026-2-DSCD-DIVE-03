@@ -97,7 +97,6 @@ h1, h2, h3, p { margin-top: 0; }
 .field-error { color: #d54656; font-size: 11px; line-height: 1.5; display: block; padding-top: 5px; }
 .primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 0; border-radius: 12px; background: #6460ed; color: white; font-size: 15px; font-weight: 800; min-height: 54px; box-shadow: 0 5px 12px rgba(91, 88, 222, .11); }
 .primary-button:hover { background: #5651da; }
-.form-note { font-size: 11px; text-align: center; margin: -2px 0 0; color: #99a4b6; }
 .preview-card { padding: 32px; }
 .preview-card h2 { font-size: 23px; margin: 15px 0 8px; }
 .preview-card p { font-size: 13px; color: #7c899d; line-height: 1.7; }
@@ -247,4 +246,78 @@ h1, h2, h3, p { margin-top: 0; }
   .criterion-gap-select, .criterion-last-label { width: 155px; }
   .criteria-navigation .secondary-button { flex-basis: 120px; font-size: 11px; padding: 9px; }
   .criteria-navigation .primary-button { font-size: 12px; min-height: 49px; }
+}
+
+/* Benchmark navigation additions (isolated from recommendation steps) */
+.top-nav button.nav-link { border: 0; background: transparent; font: inherit; padding: 0; cursor: pointer; color: #737d8d; }
+.top-nav button.nav-link.is-current { color: #5e5be5; }
+.top-nav button.nav-link:hover { color: #5e5be5; }
+.benchmark-page-content { width: min(100% - 48px, 1280px); margin: 0 auto; padding: 32px 0 60px; }
+@media (max-width: 580px) { .benchmark-page-content { width: min(100% - 24px, 480px); padding-top: 22px; } }
+/* Popup-history direction: one factor, two mutually exclusive preferences. */
+.history-direction { margin-top: 12px; max-width: 100%; }
+.history-direction-title { display: block; margin: 0 0 9px; color: #4e5674; font-size: 12px; font-weight: 750; }
+.history-direction-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.history-direction-option { display: flex; align-items: center; min-width: 0; gap: 4px; padding: 8px 7px; border: 1px solid #e3e6f2; border-radius: 9px; background: #fff; }
+.history-direction-option.is-active { border-color: #7772f1; background: #f2f1ff; box-shadow: inset 0 0 0 1px #e0deff; }
+.history-direction-label { display: flex; flex: 1; min-width: 0; gap: 6px; align-items: flex-start; cursor: pointer; }
+.history-direction-label input { margin: 2px 0 0; accent-color: #6965ea; flex: none; }
+.history-direction-label span { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.history-direction-label strong { color: #3f4770; font-size: 11px; font-weight: 750; line-height: 1.45; word-break: keep-all; overflow-wrap: break-word; }
+.history-direction-label small { color: #8793a8; font-size: 10px; line-height: 1.4; word-break: keep-all; }
+.history-direction-info { align-self: flex-start; flex: none; font-size: 15px; line-height: 1; padding: 2px; border: none; background: transparent; color: #7773df; cursor: pointer; }
+.history-direction-detail { padding: 10px 12px; margin: 8px 0 0; border: 1px solid #e3e1ff; border-radius: 8px; background: #f5f4ff; color: #52607e; font-size: 11px; line-height: 1.7; word-break: keep-all; overflow-wrap: break-word; }
+.history-direction-hint { display: block; padding-top: 7px; color: #8490a5; font-size: 10px; line-height: 1.5; word-break: keep-all; }
+@media (max-width: 1020px) { .history-direction-options { grid-template-columns: 1fr; } }
+@media (max-width: 690px) { .history-direction-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .history-direction-options { grid-template-columns: 1fr; } }
+
+
+
+/* ============================================================
+   Issue #65 - 공통 입력 화면 한글 가독성 개선
+   ============================================================ */
+
+.hero-heading h1,
+.hero-heading p,
+.card-heading h2,
+.card-description,
+.step-item strong,
+.step-item small {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.step-item strong,
+.step-item small {
+  line-height: 1.5;
+}
+
+/* 단계 안내 텍스트의 레이아웃 충돌 방지 */
+.step-item {
+  min-width: 0;
+  padding: 10px 6px;
+}
+
+.step-item > div {
+  min-width: 0;
+}
+
+/* 작은 화면에서는 단계 안내문도 자연스럽게 배치 */
+@media (max-width: 600px) {
+  .step-item {
+    flex-wrap: wrap;
+    text-align: center;
+    gap: 5px;
+  }
+
+  .step-item strong {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 380px) {
+  .topbar-inner { padding: 0 12px; gap: 12px; }
+  .top-nav { gap: 10px; white-space: nowrap; }
 }

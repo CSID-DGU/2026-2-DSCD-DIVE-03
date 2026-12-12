@@ -61,10 +61,10 @@ export function getMockTradeOff(payload, recommendation) {
     return yGap - xGap;
   })[0];
   const scoreSentence = leader
-    ? `${leader.name}의 종합 적합도가 ${scoreGap.toFixed(1)}점 더 높습니다.`
-    : '두 공간의 종합 적합도 점수가 같습니다.';
+    ? `${leader.name}의 종합 추천 점수가 ${scoreGap.toFixed(1)}점 더 높습니다.`
+    : '두 공간의 종합 추천 점수가 같습니다.';
   const factorSentence = topFactor
-    ? `가중 기여도 차이가 가장 큰 평가요소는 ${factorName(topFactor.factor)}입니다.`
+    ? `반영 점수 차이가 가장 큰 평가요소는 ${factorName(topFactor.factor)}입니다.`
     : '선택된 평가요소가 없어 요소별 비교를 표시할 수 없습니다.';
 
   return {
@@ -98,6 +98,6 @@ export function getMockTradeOff(payload, recommendation) {
     ],
     summary: `${scoreSentence} ${factorSentence} 이는 현재 Mock 추천 점수를 비교한 결과로, 실제 AI 분석은 아닙니다.`,
     additional_considerations: '운영 기간별 실제 대관 가능 여부와 총 대관료, 공간 방문 동선, 브랜드 콘셉트 및 현장 상태를 별도로 확인해 주세요. 이 분석은 등록 가격과 시연용 평가 점수를 사용합니다.',
-    mock_meta: { is_mock: true, source: '현재 추천 결과의 점수·가중 기여도', limitations: 'NLI/CSR 모델 미연동, 기간별 예약 가능 여부와 실 대관료 미검증' },
+    mock_meta: { is_mock: true, source: '현재 추천 결과의 평가 점수·반영 점수', limitations: '실제 추천 모델 미연동, 기간별 예약 가능 여부와 실제 대관료 미검증'},
   };
 }

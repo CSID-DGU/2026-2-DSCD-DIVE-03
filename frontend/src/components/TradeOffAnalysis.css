@@ -121,3 +121,378 @@
   .tradeoff-bottom { flex-direction: column; align-items: stretch; }
   .tradeoff-bottom button { width: 100%; }
 }
+/* Issue #51: conditional recommendations, loading and retry states */
+.tradeoff-summary p.tradeoff-priority-line { background: #fff; border-left: 3px solid #766fee; border-radius: 5px; padding: 9px 12px; margin-top: 10px; font-weight: 650; white-space: pre-wrap; }
+.tradeoff-explain-status { display: block; margin-top: 12px; color: #875b50; font-size: 11px; line-height: 1.6; }
+.tradeoff-loading strong { font-size: 14px; color: #56607d; }
+.tradeoff-loading small, .tradeoff-error small { font-size: 11px; line-height: 1.6; color: #8792a7; }
+.tradeoff-error-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+
+
+/* Trade-off: AI 요약과 최종 고려사항 디자인 통일 */
+.tradeoff-narrative .tradeoff-consider {
+  background: #f6f5ff;
+  border: 1px solid #e4e2fc;
+}
+
+/* 최종 고려사항 제목도 보라색으로 통일 */
+.tradeoff-narrative .tradeoff-consider > strong {
+  color: #645fe0;
+}
+
+/* LLM 설명의 한글 줄바꿈을 어절 단위로 처리 */
+.tradeoff-narrative .tradeoff-summary p,
+.tradeoff-narrative .tradeoff-consider p {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-break: strict;
+}
+
+
+
+/* ============================================================
+   Issue #65 - Trade-off 한글 텍스트 잘림 개선
+   ============================================================ */
+
+/* 공간명 및 주소 */
+.tradeoff-space-content h2,
+.tradeoff-address,
+.tradeoff-leader-name {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-height: 1.55;
+}
+
+/* 평가요소 비교 헤더 공간명 */
+.tradeoff-factor-header b {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-height: 1.5;
+}
+
+/* 평가요소 이름 및 설명 */
+.tradeoff-factor-middle strong,
+.tradeoff-panel-title h2,
+.tradeoff-panel-title p,
+.tradeoff-argument-head h3 {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-height: 1.55;
+}
+
+/* LLM 비교 설명 */
+.tradeoff-narrative .tradeoff-summary p,
+.tradeoff-narrative .tradeoff-consider p {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-break: strict;
+  line-height: 1.75;
+}
+
+/* 좁은 화면에서 제목과 평가요소 수 배지 겹침 방지 */
+.tradeoff-panel-title {
+  flex-wrap: wrap;
+}
+
+/* 모바일 비교표 열 너비 조정 */
+@media (max-width: 740px) {
+  .tradeoff-factor-header,
+  .tradeoff-factor-row {
+    grid-template-columns:
+      minmax(0, 1fr)
+      minmax(100px, 0.9fr)
+      minmax(0, 1fr);
+    gap: 7px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+
+/* ============================================================
+   Issue #70 - 공간별 장단점 비교 화면 글자 크기 및 가독성 개선
+   기존 디자인, 색상, 레이아웃 유지
+   ============================================================ */
+
+/* 1. 상단 제목 및 안내 */
+.tradeoff-page {
+  font-size: 14px;
+}
+
+.tradeoff-kicker {
+  font-size: 13px;
+}
+
+.tradeoff-topline p {
+  font-size: 14px;
+}
+
+.tradeoff-back {
+  font-size: 14px;
+}
+
+.tradeoff-demo-note {
+  font-size: 13px;
+}
+
+.tradeoff-demo-note b {
+  font-size: 12px;
+}
+
+
+/* 2. 비교 결과 요약 */
+.tradeoff-overview span {
+  font-size: 13px;
+}
+
+.tradeoff-overview strong {
+  font-size: 25px;
+}
+
+.tradeoff-overview strong.tradeoff-leader-name {
+  font-size: 18px;
+}
+
+.tradeoff-overview em {
+  font-size: 14px;
+}
+
+.tradeoff-overview strong small {
+  font-size: 14px;
+}
+
+
+/* 3. 비교 공간 A/B 상세 카드 */
+.tradeoff-space-label {
+  font-size: 14px;
+}
+
+.tradeoff-space-flags {
+  font-size: 12px;
+}
+
+.tradeoff-photo > span {
+  font-size: 13px;
+}
+
+.tradeoff-space-content h2 {
+  font-size: 20px;
+}
+
+.tradeoff-address {
+  font-size: 13px;
+}
+
+
+/* 4. 종합 추천 점수 */
+.tradeoff-space-score small {
+  font-size: 13px;
+}
+
+.tradeoff-space-score strong {
+  font-size: 30px;
+}
+
+.tradeoff-space-score strong span {
+  font-size: 13px;
+}
+
+.tradeoff-score-delta {
+  font-size: 13px;
+}
+
+
+/* 5. 공간 면적, 대관료, 인근 지하철역 */
+.tradeoff-space-stats small {
+  font-size: 13px;
+}
+
+.tradeoff-space-stats b {
+  font-size: 14px;
+}
+
+.tradeoff-map-link {
+  font-size: 14px;
+}
+
+
+/* 6. 분석 영역 공통 제목 및 설명 */
+.tradeoff-panel-title > div > span {
+  font-size: 12px;
+}
+
+.tradeoff-panel-title h2 {
+  font-size: 20px;
+}
+
+.tradeoff-panel-title p {
+  font-size: 14px;
+}
+
+.tradeoff-factor-count {
+  font-size: 13px;
+}
+
+
+/* 7. 항목별 평가 점수 비교 */
+.tradeoff-factor-header b {
+  font-size: 14px;
+}
+
+.tradeoff-factor-header span {
+  font-size: 13px;
+}
+
+.tradeoff-factor-numbers b {
+  font-size: 19px;
+}
+
+.tradeoff-factor-numbers span {
+  font-size: 13px;
+}
+
+.tradeoff-factor-middle strong {
+  font-size: 15px;
+}
+
+.tradeoff-factor-middle span {
+  font-size: 13px;
+}
+
+.tradeoff-factor-middle small {
+  font-size: 13px;
+}
+
+.tradeoff-footnote {
+  font-size: 13px;
+}
+
+.tradeoff-no-factors {
+  font-size: 14px;
+}
+
+
+/* 8. 공간별 장단점 분석 */
+.tradeoff-argument-head span {
+  font-size: 13px;
+}
+
+.tradeoff-argument-head h3 {
+  font-size: 15px;
+}
+
+.tradeoff-argument-list > strong {
+  font-size: 15px;
+}
+
+.tradeoff-argument-list ul {
+  font-size: 14px;
+}
+
+.tradeoff-argument-list p {
+  font-size: 14px;
+}
+
+
+/* 9. AI 종합 비교 및 추가 고려사항 */
+.tradeoff-summary strong,
+.tradeoff-consider strong {
+  font-size: 15px;
+}
+
+.tradeoff-summary p,
+.tradeoff-consider p {
+  font-size: 15px;
+}
+
+.tradeoff-explain-status {
+  font-size: 13px;
+}
+
+
+/* 10. 하단 버튼 및 안내 */
+.tradeoff-bottom button,
+.tradeoff-error button {
+  font-size: 14px;
+}
+
+.tradeoff-bottom span {
+  font-size: 13px;
+}
+
+
+/* 11. 로딩 및 오류 화면 */
+.tradeoff-loading strong {
+  font-size: 16px;
+}
+
+.tradeoff-loading small,
+.tradeoff-error small {
+  font-size: 13px;
+}
+
+.tradeoff-error h2 {
+  font-size: 20px;
+}
+
+.tradeoff-error p {
+  font-size: 14px;
+}
+
+
+/* 12. 모바일 화면 글자 크기 조정 */
+@media (max-width: 740px) {
+  .tradeoff-overview strong {
+    font-size: 21px;
+  }
+
+  .tradeoff-overview strong.tradeoff-leader-name {
+    font-size: 16px;
+  }
+
+  .tradeoff-space-content h2 {
+    font-size: 18px;
+  }
+
+  .tradeoff-panel-title h2 {
+    font-size: 18px;
+  }
+
+  .tradeoff-factor-header b {
+    font-size: 12px;
+  }
+
+  .tradeoff-factor-header span {
+    font-size: 11px;
+  }
+
+  .tradeoff-factor-middle strong {
+    font-size: 12px;
+  }
+
+  .tradeoff-factor-numbers b {
+    font-size: 15px;
+  }
+
+  .tradeoff-factor-numbers span,
+  .tradeoff-factor-middle span,
+  .tradeoff-factor-middle small {
+    font-size: 11px;
+  }
+
+  .tradeoff-summary p,
+  .tradeoff-consider p {
+    font-size: 14px;
+  }
+}
+
+/* 공간별 장단점 비교 화면 전체 축소 */
+.page-content.page-content-tradeoff {
+  zoom: 0.8;
+}

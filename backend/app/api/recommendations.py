@@ -1,5 +1,6 @@
-
+from app.services.recommendation_store import put_recommendation
 from uuid import uuid4
+import pandas as pd
 
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
@@ -7,12 +8,18 @@ from fastapi.concurrency import run_in_threadpool
 from app.schemas.recommendation import RecommendationRequest
 from app.services.data_loader import load_spaces
 from app.services.hard_filter import apply_hard_filters
-from app.services.availability import filter_spaces_by_period
+from app.services.availability import (
+    AvailabilityContext,
+    filter_spaces_by_period,
+)
 from app.services.recommendation_service import calculate_soft_scores
+from app.services.recommendation_store import save_recommendation
 
 # B 담당자가 구현한 Ranking 함수
 from ml.recommendation.ranking import rank_candidates
 from ml.recommendation.weighting import csr_weights
+from ml.brand.errors import BrandAnalysisError
+
 
 router = APIRouter(
     prefix="/recommendations",
@@ -20,7 +27,11 @@ router = APIRouter(
 )
 
 
-def run_recommendation(request: RecommendationRequest):
+def run_recommendation(
+    request: RecommendationRequest,
+    *,
+    availability_context: AvailabilityContext | None = None,
+):
 
     hard = request.hard_filters
     soft = request.soft_filters
@@ -39,24 +50,30 @@ def run_recommendation(request: RecommendationRequest):
 
     # 3. Hard Filter - 운영 기간
     candidates = filter_spaces_by_period(
-        spaces=candidates,
-        start_date=hard.start_date.isoformat(),
-        end_date=hard.end_date.isoformat(),
+    spaces=candidates,
+    start_date=hard.start_date.isoformat(),
+    end_date=hard.end_date.isoformat(),
+    context=availability_context,
     )
 
     # 4. 사용자가 선택한 Soft Filter만 점수 계산
+    brand_analysis = {}
+    target_population_by_space = {}
+
     scores_by_space = calculate_soft_scores(
         candidates,
         hard,
         soft.selected,
+        brand_analysis_out=brand_analysis,
+        popup_history_direction=soft.popup_history_direction,
+        target_population_out=target_population_by_space,
     )
 
-    # 5. 사용자 입력 가중치(%)를 0~1로 변환
     # 5. 사용자가 지정한 중요도 순위와 차이로 CSR 가중치 계산
     weights = csr_weights(
         selected=soft.selected,
         importance_gaps=soft.importance_gaps,
-)
+    )
 
     # 6. B 담당자의 Ranking 함수 사용
     ranked = rank_candidates(
@@ -95,11 +112,21 @@ def run_recommendation(request: RecommendationRequest):
             "area_pyeong": float(row["area_pyeong"]),
             "region": str(row["region_group"]),
 
+            # 인근 지하철역 정보
+            "nearest_station": (
+                str(row["nearest_station"])
+                if "nearest_station" in row.index
+                and pd.notna(row["nearest_station"])
+                else None
+            ),
+
             "availability_status": str(
                 row["availability_status"]
             ),
 
-            # B 모델에서 계산한 종합점수 및 평가요소
+            "target_population_avg": target_population_by_space.get(space_id),
+
+            # B 모델에서 계산한 종합점수
             "final_score": round(
                 result["final_score"], 4
             ),
@@ -118,23 +145,47 @@ def run_recommendation(request: RecommendationRequest):
             },
         })
 
+
+   
     # 8. 최종 API 응답
-    return {
+    # What-if 및 Trade-off에서 기존 추천 조건과 결과를 재사용
+    response = {
         "recommendation_id": f"rec_{uuid4().hex[:12]}",
         "total_candidates": len(recommendations),
+        "hard_filters": hard.model_dump(mode="json"),
+        "soft_filters": soft.model_dump(mode="json"),
         "hard_filter_count_before_availability": hard_filter_count,
         "weights": weights,
+        "popup_history_direction": soft.popup_history_direction,
         "recommendations": recommendations,
+        "brand_analysis": brand_analysis or None,
     }
+
+    # Trade-off에서 사용할 추천 결과 저장
+    put_recommendation(response)
+
+    return response
 
 
 @router.post("")
 async def recommend_spaces(request: RecommendationRequest):
     try:
-        return await run_in_threadpool(
+        # 기존 추천 알고리즘 실행
+        result = await run_in_threadpool(
             run_recommendation,
             request,
         )
+
+        # What-if에서 recommendation_id로 조회할 수 있도록 저장
+        save_recommendation(result)
+
+        return result
+
+    except BrandAnalysisError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=exc.as_detail(),
+        ) from exc
 
     except ValueError as exc:
         raise HTTPException(

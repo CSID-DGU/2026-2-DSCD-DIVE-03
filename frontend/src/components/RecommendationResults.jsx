@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createRecommendation } from '../services/recommendations';
 import { FACTOR_LABELS } from '../mocks/recommendations';
+import { historyDirectionLabel } from '../services/popupHistoryDirection';
 import KakaoMap from './KakaoMap';
 import './RecommendationResults.css';
+
+const IS_REAL_API = import.meta.env.VITE_USE_MOCK_RECOMMENDATIONS === 'false';
 
 const money = (number) => `${Number(number || 0).toLocaleString('ko-KR')}원`;
 const decimal = (number) => Number(number || 0).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
@@ -118,7 +121,7 @@ function DemoMap({ spaces, selectedId, onSelect }) {
   );
 }
 
-function FactorBreakdown({ space, weights, selected }) {
+function FactorBreakdown({ space, weights, selected, popupHistoryDirection = 'frequent' }) {
   return (
     <div className="result-factor-list">
       {selected.map((id) => {
@@ -127,11 +130,12 @@ function FactorBreakdown({ space, weights, selected }) {
         return (
           <div className="result-factor-row" key={id}>
             <div className="result-factor-top">
-              <strong>{FACTOR_LABELS[id] || id}</strong>
+              <strong>{id === 'popup_history' ? `동종 팝업 개최 이력 (${historyDirectionLabel(popupHistoryDirection)})` : (FACTOR_LABELS[id] || id)}</strong>
+              {id === 'target_ratio' && Number.isFinite(space.target_population_avg)}
               <span><b>{Number(score).toFixed(1)}</b>점</span>
             </div>
             <div className="result-factor-track"><div style={{ width: `${Math.max(0, Math.min(100, Number(score)))}%` }}/></div>
-            <div className="result-factor-foot"><span>가중치 {percent(weights[id])}</span><span>기여도 {Number(contribution).toFixed(2)}점</span></div>
+            <div className="result-factor-foot"><span>반영 비율 {percent(weights[id])}</span><span>반영 점수 {Number(contribution).toFixed(2)}점</span></div>
           </div>
         );
       })}
@@ -139,7 +143,7 @@ function FactorBreakdown({ space, weights, selected }) {
   );
 }
 
-function SpaceDetail({ space, weights, selected, onCompare, compared, compareDisabled }) {
+function SpaceDetail({ space, weights, selected, onCompare, compared, compareDisabled, popupHistoryDirection = 'frequent' }) {
   // Kakao 공식 지도 URL 패턴: /link/map/이름,위도,경도
   const mapLink = Number.isFinite(space.latitude) && Number.isFinite(space.longitude)
     ? `https://map.kakao.com/link/map/${encodeURIComponent(space.name)},${space.latitude},${space.longitude}` : null;
@@ -154,13 +158,18 @@ function SpaceDetail({ space, weights, selected, onCompare, compared, compareDis
         <div><small>등록 가격</small><strong>{money(space.price_krw)}</strong></div>
         <div><small>인근 역</small><strong>{space.nearest_station || '정보 없음'}</strong></div>
       </div>
-      <div className="result-detail-score"><ScoreCircle score={space.final_score}/><div><strong>종합 적합도</strong><p>선택한 평가요소의 가중합 결과</p><small>시연용 Mock 점수</small></div></div>
-      <div className="result-detail-section-title"><h3>평가요소별 적합도</h3><span>0–100점</span></div>
-      <FactorBreakdown space={space} weights={weights} selected={selected}/>
-      <div className="result-ai-summary"><span>추천 근거 요약 · Mock</span><p>{space.summary}</p></div>
+      <div className="result-detail-score">
+        <ScoreCircle score={space.final_score}/>
+        <div>
+          <strong>종합 추천 점수</strong>
+          <p>항목별 평가 점수에 반영 비율을 곱해 반영 점수를 계산하며, 이를 모두 합산하여 종합 추천 점수를 산출합니다.</p>
+      </div>
+      </div>
+      <div className="result-detail-section-title"><h3>항목별 평가 점수</h3><span>0–100점</span></div>
+      <FactorBreakdown space={space} weights={weights} selected={selected} popupHistoryDirection={popupHistoryDirection}/>
       <div className="result-detail-links">
         <button type="button" className={compared ? 'result-detail-compare is-compared' : 'result-detail-compare'} onClick={onCompare} disabled={!compared && compareDisabled}>
-          <SmallIcon type="compare" size={16}/>{compared ? '비교 후보에서 제외' : 'Trade-off 비교 후보로 선택'}
+          <SmallIcon type="compare" size={16}/>{compared ? '비교 후보에서 제외' : '공간별 장단점 비교 후보로 선택'}
         </button>
         {mapLink && <a href={mapLink} target="_blank" rel="noopener noreferrer"><SmallIcon type="external" size={14}/> 카카오맵에서 위치 확인</a>}
       </div>
@@ -228,6 +237,7 @@ export default function RecommendationResults({ filters, softFilters, onEditCond
   const spaces = result?.recommendations || [];
   const selectedSpace = spaces.find((space) => space.space_id === selectedSpaceId) || spaces[0];
   const selectedFactors = result?.soft_filters?.selected || softFilters.selected || [];
+  const popupHistoryDirection = result?.popup_history_direction || result?.soft_filters?.popup_history_direction || softFilters.popup_history_direction || 'frequent';
   const toggleCompare = (id) => {
     const next = compareIds.includes(id)
       ? compareIds.filter((x) => x !== id)
@@ -260,15 +270,14 @@ export default function RecommendationResults({ filters, softFilters, onEditCond
   return (
     <div className="result-page">
       <div className="result-topline">
-        <div><span className="result-kicker">STEP 3 · 맞춤형 공간 추천</span><h1>브랜드에 어울리는 팝업 공간들을 소개합니다.</h1><p>공간 정보를 비교하고, 가장 적합한 후보를 선택해 보세요.</p></div>
-        <div className="result-top-actions"><button type="button" className="result-whatif-start" onClick={() => onOpenWhatIf(result)}>조건 변경 (What-if) ↗</button><button type="button" onClick={onEditConditions}>기본 조건 수정</button><button type="button" onClick={onEditCriteria}><SmallIcon type="refresh" size={15}/> 추천 기준 수정</button></div>
+        <div><span className="result-kicker">STEP 3 · 추천 결과</span><h1>브랜드에 어울리는 팝업 공간들을 소개합니다.</h1><p>추천 점수와 공간별 특징을 확인하고, 브랜드에 맞는 공간을 선택해 보세요.</p></div>
+        <div className="result-top-actions"><button type="button" className="result-whatif-start" onClick={() => onOpenWhatIf(result)}>조건 변경 시뮬레이션 ↗</button><button type="button" onClick={onEditConditions}>평가 기준 수정</button><button type="button" onClick={onEditCriteria}><SmallIcon type="refresh" size={15}/> 추천 기준 수정</button></div>
       </div>
-      <div className="result-demo-alert" role="note"><strong>MOCK DEMO</strong><span>공간 기본 정보는 최종 CSV 기반이며, 추천 순위·점수·근거는 개발용 예시입니다. <b>운영 기간별 대관 가능 여부는 확인되지 않았습니다.</b></span></div>
       <div className="result-summary-strip">
-        <div><span>조건을 만족하는 공간</span><strong>{result.total_candidates.toLocaleString('ko-KR')}<small>개</small></strong></div>
-        <div><span>선택한 추천 기준</span><strong>{selectedFactors.length}<small>개</small></strong></div>
+        <div><span>추천 후보 공간</span><strong>{result.total_candidates.toLocaleString('ko-KR')}<small>개</small></strong></div>
+        <div><span>적용된 추천 기준</span><strong>{selectedFactors.length}<small>개</small></strong></div>
         <div><span>희망 지역</span><strong className="result-summary-regions">{(filters.region_ids || []).join(', ') || '전체'}</strong></div>
-        <div><span>최대 예산</span><strong className="result-summary-budget">{money(filters.max_budget_krw)}</strong></div>
+        <div><span>최대 대관 예산</span><strong className="result-summary-budget">{money(filters.max_budget_krw)}</strong></div>
       </div>
 
       <div className="result-filter-tags" aria-label="적용한 기본 조건">
@@ -282,34 +291,32 @@ export default function RecommendationResults({ filters, softFilters, onEditCond
         <section className="result-empty">
           <div className="result-empty-icon"><SmallIcon type="pin" size={28}/></div>
           <h2>현재 조건에 맞는 공간이 없어요.</h2>
-          <p>Mock 데이터에서 선택한 지역과 최대 예산을 동시에 만족하는 공간이 없습니다. 예산을 높이거나 다른 지역을 추가해 보세요. 운영 기간의 실제 예약 가능 여부는 판단하지 않았습니다.</p>
           <div className="result-empty-actions"><button type="button" className="primary-button" onClick={onEditConditions}>기본 조건 다시 설정하기</button><button type="button" className="result-whatif-start" onClick={() => onOpenWhatIf(result)}>What-if로 조건 완화하기</button></div>
-          <details className="result-request-json"><summary>전송 요청 JSON 확인</summary><pre>{JSON.stringify(request, null, 2)}</pre></details>
+
         </section>
       ) : (
         <>
           <div className="result-main-grid">
             <section className="result-list-panel" aria-label="추천 공간 순위 목록">
-              <div className="result-panel-head"><div><h2>추천 공간 리스트</h2><small>종합 적합도 순서</small></div><button type="button" onClick={() => setModalOpen(true)}><SmallIcon type="grid" size={15}/> 전체 보기</button></div>
+              <div className="result-panel-head"><div><h2>추천 공간 리스트</h2><small>종합 추천 점수순</small></div><button type="button" onClick={() => setModalOpen(true)}><SmallIcon type="grid" size={15}/> 전체 공간 보기</button></div>
               <div className="result-list-items" aria-label={`상위 ${Math.min(spaces.length, 7)}개 추천 공간`}>
                 {spaces.slice(0, 7).map((space) => <SpaceCard key={space.space_id} space={space} selected={space.space_id === selectedSpace.space_id} compared={compareIds.includes(space.space_id)} compareDisabled={compareIds.length >= 2} onSelect={() => setSelectedSpaceId(space.space_id)} onCompare={() => toggleCompare(space.space_id)}/>)}
               </div>
             </section>
             <section className="result-map-panel" aria-label="추천 공간 지도 영역">
-              <div className="result-panel-head"><div><h2>추천 공간 위치</h2><small>상위 25개 후보 표시</small></div><span className="result-map-label">{import.meta.env.VITE_KAKAO_MAP_JAVASCRIPT_KEY ? 'Kakao Maps 연동' : '지도 미리보기'}</span></div>
+              <div className="result-panel-head"><div><h2>추천 공간 위치</h2><small>추천 순위 상위 25개 공간 표시</small></div><span className="result-map-label">{import.meta.env.VITE_KAKAO_MAP_JAVASCRIPT_KEY ? '카카오맵' : '지도 미리보기'}</span></div>
               <KakaoMap spaces={spaces} selectedId={selectedSpace.space_id} onSelect={setSelectedSpaceId} fallback={<DemoMap spaces={spaces} selectedId={selectedSpace.space_id} onSelect={setSelectedSpaceId}/>} />
               <div className="result-map-selected"><span className="result-pin-dot"/><div><strong>{selectedSpace.name}</strong><small>{selectedSpace.address}</small></div><span>{selectedSpace.final_score.toFixed(1)}점</span></div>
             </section>
-            <SpaceDetail space={selectedSpace} weights={result.weights} selected={selectedFactors} onCompare={() => toggleCompare(selectedSpace.space_id)} compared={compareIds.includes(selectedSpace.space_id)} compareDisabled={compareIds.length >= 2}/>
+            <SpaceDetail space={selectedSpace} weights={result.weights} selected={selectedFactors} popupHistoryDirection={popupHistoryDirection} onCompare={() => toggleCompare(selectedSpace.space_id)} compared={compareIds.includes(selectedSpace.space_id)} compareDisabled={compareIds.length >= 2}/>
           </div>
-          <section className="result-whatif-cta"><div><strong>AI 의사결정 도우미 · What-if 분석</strong><p>예산·지역·면적·추천 기준을 변경하면 후보가 어떻게 달라지는지 비교할 수 있어요.</p></div><button type="button" onClick={() => onOpenWhatIf(result)}>조건 변경 분석하기 →</button></section>
-          <section className="result-compare-bar" aria-label="Trade-off 비교 후보 선택">
-            <div className="result-compare-title"><SmallIcon type="compare" size={20}/><div><strong>Trade-off 비교 후보 선택</strong><small>서로 비교하고 싶은 공간을 2개 선택해 주세요.</small></div></div>
+          <section className="result-whatif-cta"><div><strong>조건 변경 시뮬레이션</strong><p>예산·지역·면적·추천 기준을 변경하면 후보가 어떻게 달라지는지 비교할 수 있어요.</p></div><button type="button" onClick={() => onOpenWhatIf(result)}>조건 변경 시뮬레이션 →</button></section>
+          <section className="result-compare-bar" aria-label="공간별 장단점 비교 후보 선택">
+            <div className="result-compare-title"><SmallIcon type="compare" size={20}/><div><strong>공간별 장단점 비교 후보 선택</strong><small>서로 비교하고 싶은 공간을 2개 선택해 주세요.</small></div></div>
             <div className="result-compare-chips">{[0, 1].map((index) => selectedComparisons[index] ? <button type="button" key={index} onClick={() => toggleCompare(selectedComparisons[index].space_id)} title="비교 후보 해제">{index + 1}. {selectedComparisons[index].name} ×</button> : <span key={index}>{index + 1}번째 후보 선택</span>)}</div>
             <button type="button" className="result-compare-start" disabled={compareIds.length !== 2} onClick={beginTradeOff}>2개 공간 비교하기 <SmallIcon type="arrow" size={15}/></button>
           </section>
           {compareNotice && <p className="result-compare-notice" role="status">{compareNotice}</p>}
-          <details className="result-request-json"><summary>개발용 API 요청·응답 JSON 확인</summary><p>실제 POST /recommendations 응답으로 교체할 수 있도록 동일한 핵심 필드를 사용합니다.</p><pre>{JSON.stringify({ request, response: { ...result, recommendations: result.recommendations.slice(0, 2) } }, null, 2)}</pre></details>
           {modalOpen && <AllSpacesModal spaces={spaces} onClose={() => setModalOpen(false)} onSelect={setSelectedSpaceId} comparedIds={compareIds} onCompare={toggleCompare}/>}
         </>
       )}

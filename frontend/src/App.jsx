@@ -1,8 +1,15 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import './App.css';
+import './RecommendationLoading.css';
+import { createRecommendation } from './services/recommendations';
+import { POPUP_HISTORY_MODES } from './services/popupHistoryDirection';
 import RecommendationResults from './components/RecommendationResults';
 import WhatIfAnalysis from './components/WhatIfAnalysis';
 import TradeOffAnalysis from './components/TradeOffAnalysis';
+import BenchmarkOverview from './pages/BenchmarkOverview';
+import BenchmarkDistrict from './pages/BenchmarkDistrict';
+
+const TutorialPage = lazy(() => import('./pages/TutorialPage'));
 
 // 최종 CSV 확인(2026-11-06): 공간 983개 / 팝업 6,383개.
 // region_ids와 category_id에는 임시 영문 ID 대신 CSV의 실제 한글 분류값을 저장합니다.
@@ -364,7 +371,6 @@ function ConditionsPage({ filters, setFilters, onNext }) {
       </section>
 
       <button className="primary-button" type="submit">다음 · 추천 기준 설정하기 <Icon name="arrow" size={18} /></button>
-      <p className="form-note">선택지: 최종 CSV 기준 지역 7개 · 카테고리 12개 · 성별·연령 조합 16개 / 현재는 Mock 입력으로 서버 전송 없음</p>
     </form>
   );
 }
@@ -389,9 +395,9 @@ function CriterionIcon({ name }) {
 
 const SOFT_FILTER_META = [
   {
-    id: 'target_ratio', label: '타깃 고객 비율', icon: 'people',
-    brief: '원하는 성별·연령대의 방문 비중',
-    detail: '선택한 타깃 성별·연령대 고객이 해당 공간 지역의 방문 인구에서 차지하는 비중이에요.',
+    id: 'target_ratio', label: '타깃 고객 규모', icon: 'people',
+    brief: '선택한 성별·연령대의 평균 생활인구',
+    detail: '공간이 속한 행정동의 평균 생활인구 중 선택한 성별·연령대의 인원수를 합산해요.',
     requires: 'target_customers', requiredLabel: '타깃 고객', autoSelect: true,
   },
   {
@@ -402,8 +408,8 @@ const SOFT_FILTER_META = [
   },
   {
     id: 'popup_history', label: '동종 팝업 개최 이력', icon: 'store',
-    brief: '해당 지역에서 동종 카테고리 팝업이 열린 빈도',
-    detail: '해당 공간 지역에서 과거에 동일 카테고리의 팝업이 얼마나 많이 개최되었는지 평가해요.',
+    brief: '과거 동종 카테고리 팝업 개최 빈도에 대한 선호',
+    detail: '브랜드와 같은 카테고리의 과거 팝업 개최 건수를 권역·행정동 기준으로 비교합니다. 아래에서 많이 개최된 지역과 적게 개최된 지역 중 원하는 방향을 선택해 주세요.',
     requires: 'category_id', requiredLabel: '브랜드 카테고리', autoSelect: true,
   },
   {
@@ -452,7 +458,7 @@ function initialSoftFilters(filters) {
   const selected = SOFT_FILTER_META.filter((item) =>
     item.autoSelect && isAvailable(item, filters),
   ).map((item) => item.id);
-  return { selected, importance_gaps: normalizeGaps([], selected.length) };
+  return { selected, importance_gaps: normalizeGaps([], selected.length), popup_history_direction: "frequent" };
 }
 
 function SoftFilterPage({ filters, softFilters, setSoftFilters, onBack, onNext }) {
@@ -465,6 +471,7 @@ function SoftFilterPage({ filters, softFilters, setSoftFilters, onBack, onNext }
 
   const updateSelected = (nextSelected) => {
     setSoftFilters((previous) => ({
+      ...previous,
       selected: nextSelected,
       importance_gaps: normalizeGaps(previous.importance_gaps, nextSelected.length),
     }));
@@ -565,6 +572,46 @@ function SoftFilterPage({ filters, softFilters, setSoftFilters, onBack, onNext }
             <span className="criterion-brief">{criterion.brief}</span>
           </div>
           {infoId === criterion.id && <p className="criterion-explanation">{criterion.detail}</p>}
+          {criterion.id === 'popup_history' && active && available && (
+            <div className="history-direction" role="radiogroup" aria-label="동종 팝업 개최 이력 선호 방향">
+              <strong className="history-direction-title">어떤 개최 빈도를 선호하시나요?</strong>
+              <div className="history-direction-options">
+                {POPUP_HISTORY_MODES.map((mode) => (
+                  <div
+                    className={`history-direction-option ${(softFilters.popup_history_direction || 'frequent') === mode.value ? 'is-active' : ''}`}
+                    key={mode.value}
+                  >
+                    <label className="history-direction-label">
+                      <input
+                        type="radio"
+                        name="popup-history-direction"
+                        value={mode.value}
+                        checked={(softFilters.popup_history_direction || 'frequent') === mode.value}
+                        onChange={() => setSoftFilters((previous) => ({ ...previous, popup_history_direction: mode.value }))}
+                      />
+                      <span>
+                        <strong>{mode.title}</strong>
+                        <small>{mode.subtitle}</small>
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      className="history-direction-info"
+                      aria-label={`${mode.title} 상세 설명`}
+                      aria-expanded={infoId === `popup_history:${mode.value}`}
+                      onClick={() => setInfoId((previous) => previous === `popup_history:${mode.value}` ? null : `popup_history:${mode.value}`)}
+                    >ⓘ</button>
+                  </div>
+                ))}
+              </div>
+              {POPUP_HISTORY_MODES.map((mode) =>
+                infoId === `popup_history:${mode.value}` ? (
+                  <p className="history-direction-detail" key={mode.value}>{mode.detail}</p>
+                ) : null,
+              )}
+              <small className="history-direction-hint">둘 중 하나만 선택할 수 있어요. 중요도 순위는 하나의 평가요소로 유지됩니다.</small>
+            </div>
+          )}
           {disabled && <p className="criterion-requirement">선택하려면 기본 조건에서 {criterion.requiredLabel}을(를) 입력해야 해요.</p>}
         </div>
         <div className="criterion-actions">
@@ -636,24 +683,168 @@ function SoftFilterPage({ filters, softFilters, setSoftFilters, onBack, onNext }
   );
 }
 
+// 추천 대기 화면: 기존 추천/벤치마크 컴포넌트와 분리합니다.
+function RecommendationLoading({ onBenchmark, error, onRetry, onEdit }) {
+  if (error) return (
+    <section className="rec-wait-card rec-wait-error" role="alert">
+      <span className="rec-wait-error-icon" aria-hidden="true">!</span>
+      <h1>추천 결과를 불러오지 못했어요.</h1>
+      <p>{error}</p>
+      <div className="rec-wait-actions">
+        <button type="button" className="rec-wait-secondary" onClick={onEdit}>추천 기준 수정</button>
+        <button type="button" className="rec-wait-primary" onClick={onRetry}>다시 시도하기</button>
+      </div>
+    </section>
+  );
+  return (
+    <section className="rec-wait-card" aria-labelledby="rec-wait-title">
+      <div className="rec-wait-animation" aria-hidden="true">
+        <span className="rec-wait-ring" />
+        <span className="rec-wait-core"><Icon name="pin" size={36} /></span>
+      </div>
+      <div role="status">
+        <span className="rec-wait-eyebrow">POPCAST · 맞춤형 공간 추천</span>
+        <h1 id="rec-wait-title">브랜드에 어울리는 공간을 찾고 있어요.</h1>
+        <p>입력하신 조건과 평가 기준을 바탕으로 팝업 공간을 분석하고 있습니다.</p>
+      </div>
+      <div className="rec-wait-discover">
+        <div className="rec-wait-discover-head">
+          <span className="rec-wait-chart" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18M7 16v-4m5 4V8m5 8V5"/></svg></span>
+          <div><h2>추천을 기다리는 동안, 팝업 트렌드를 살펴볼까요?</h2><p>다른 브랜드의 팝업 개최 사례와 지역별 트렌드를 확인해 보세요.</p></div>
+        </div>
+        <button type="button" className="rec-wait-primary" onClick={onBenchmark}>팝업 벤치마크 둘러보기 <Icon name="arrow" size={17} /></button>
+        <small>벤치마크를 둘러보는 동안에도 추천 분석은 계속됩니다.</small>
+      </div>
+    </section>
+  );
+}
+
+function RecommendationNotice({ status, error, onOpen, onDismiss, dismissed, whatIf = false }) {
+  if (status === 'loading') return (
+    <aside className="rec-job-toast" role="status">
+      <span className="rec-job-icon"><span className="rec-wait-mini-spin" aria-hidden="true" /></span>
+      <div className="rec-job-copy"><strong>{whatIf ? '조건 변경 분석 중' : '맞춤형 공간 추천 분석 중'}</strong><p>분석이 완료되면 알려드릴게요.</p></div>
+    </aside>
+  );
+  if (dismissed || !['ready', 'error'].includes(status)) return null;
+  const ready = status === 'ready';
+  return (
+    <aside className="rec-job-toast rec-job-toast-action" role={ready ? 'status' : 'alert'}>
+      <span className="rec-job-icon" aria-hidden="true">{ready ? <Icon name="check" size={23} /> : '!'}</span>
+      <div className="rec-job-copy">
+        <strong>{whatIf ? (ready ? '조건 변경 분석 결과가 도착했어요!' : '조건 변경 분석을 완료하지 못했어요.') : (ready ? '맞춤형 추천 결과가 도착했어요!' : '추천 분석을 완료하지 못했어요.')}</strong>
+        <p>{ready ? (whatIf ? '변경 전후 추천 결과를 확인해 보세요.' : '브랜드에 어울리는 팝업 공간을 확인해 보세요.') : error || (whatIf ? '조건 변경 화면에서 다시 시도해 주세요.' : '추천 화면에서 다시 시도해 주세요.')}</p>
+        <button type="button" className="rec-wait-primary" onClick={onOpen}>{whatIf ? (ready ? '분석 결과 확인하기' : '조건 변경 화면으로 돌아가기') : (ready ? '추천 결과 확인하기' : '추천 화면으로 돌아가기')} <Icon name="arrow" size={16} /></button>
+      </div>
+      <button type="button" className="rec-job-close" aria-label="추천 알림 닫기" onClick={onDismiss}>×</button>
+    </aside>
+  );
+}
+
+function WhatIfLoadingOverlay({ onBenchmark }) {
+  return (
+    <div className="whatif-wait-overlay">
+      <section className="rec-wait-card whatif-wait-card" aria-labelledby="whatif-wait-title">
+        <div className="rec-wait-animation" aria-hidden="true">
+          <span className="rec-wait-ring" />
+          <span className="rec-wait-core"><Icon name="pin" size={28} /></span>
+        </div>
+        <div role="status">
+          <span className="rec-wait-eyebrow">POPCAST · 조건 변경 시뮬레이션</span>
+          <h1 id="whatif-wait-title">변경된 조건을 분석하고 있어요.</h1>
+          <p>변경하신 출점 조건과 평가 기준을 바탕으로 추천 결과의 변화를 분석하고 있습니다.</p>
+        </div>
+        <div className="rec-wait-discover">
+          <h2>분석을 기다리는 동안, 팝업 트렌드를 살펴볼까요?</h2>
+          <button type="button" className="rec-wait-primary" onClick={onBenchmark}>팝업 벤치마크 둘러보기 <Icon name="arrow" size={17} /></button>
+          <small>벤치마크를 둘러보는 동안에도 분석은 계속됩니다.</small>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function App() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [softFilters, setSoftFilters] = useState(null);
   const [previousEligibility, setPreviousEligibility] = useState({});
   const [currentStep, setCurrentStep] = useState(1);
+  const [activeSection, setActiveSection] = useState('recommendation');
+  const [benchmarkRegion, setBenchmarkRegion] = useState('전체');
+  const [benchmarkPage, setBenchmarkPage] = useState('overview');
 
   // STEP 03의 추천 결과를 보관합니다. STEP 04에서 뒤로 가더라도 기존 결과가 유지됩니다.
   const [recommendationSnapshot, setRecommendationSnapshot] = useState(null);
   const [whatIfBaseline, setWhatIfBaseline] = useState(null);
   const [tradeOffBaseline, setTradeOffBaseline] = useState(null);
   const [tradeOffSelection, setTradeOffSelection] = useState([]);
+  // App은 메뉴 전환 시에도 유지되므로 진행 중인 요청이 사라지지 않습니다.
+  const [recommendationStatus, setRecommendationStatus] = useState('idle');
+  const [recommendationError, setRecommendationError] = useState('');
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const recommendationInFlight = useRef(false);
+  const [whatIfStatus, setWhatIfStatus] = useState('idle');
+  const [whatIfError, setWhatIfError] = useState('');
+  const [whatIfNoticeDismissed, setWhatIfNoticeDismissed] = useState(false);
+
+  const handleWhatIfStatus = (status, error = '') => {
+    setWhatIfStatus(status);
+    setWhatIfError(error);
+    if (status === 'loading' || status === 'idle') setWhatIfNoticeDismissed(false);
+  };
 
   const goToStep = (step) => {
     setCurrentStep(step);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openBenchmark = () => {
+    setActiveSection('benchmark');
+    setBenchmarkPage('overview');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openRecommendation = () => {
+    setActiveSection('recommendation');
+    setNoticeDismissed(true);
+    if (whatIfStatus !== 'loading') setWhatIfNoticeDismissed(true);
+  };
+
+  // 기존 서비스 함수와 API 계약을 그대로 사용하고 요청의 소유자만 App으로 이동합니다.
+  const startRecommendation = async () => {
+    if (recommendationInFlight.current || !softFilters) return;
+    recommendationInFlight.current = true;
+    setRecommendationSnapshot(null);
+    setWhatIfBaseline(null);
+    setTradeOffBaseline(null);
+    setTradeOffSelection([]);
+    setRecommendationError('');
+    setNoticeDismissed(false);
+    setRecommendationStatus('loading');
+    goToStep(3);
+    try {
+      const result = await createRecommendation({ hard_filters: filters, soft_filters: softFilters });
+      if (!result || !Array.isArray(result.recommendations)) {
+        throw new Error('추천 결과 형식이 올바르지 않습니다.');
+      }
+      setRecommendationSnapshot(result);
+      setRecommendationStatus('ready');
+    } catch (error) {
+      setRecommendationError(error?.message || '추천 분석 중 오류가 발생했습니다. 다시 시도해 주세요.');
+      setRecommendationStatus('error');
+    } finally {
+      recommendationInFlight.current = false;
+    }
+  };
+
+  const clearRecommendationNotice = () => {
+    setRecommendationStatus('idle');
+    setRecommendationError('');
+    setNoticeDismissed(false);
+  };
+
   const goToCriteria = () => {
+    clearRecommendationNotice();
     // 새로운 입력으로 추천을 다시 실행할 때, 이전 Mock 결과를 재사용하지 않습니다.
     setRecommendationSnapshot(null);
     setWhatIfBaseline(null);
@@ -669,13 +860,14 @@ function App() {
         item.autoSelect && eligibility[item.id] && !previousEligibility[item.id] && !retained.includes(item.id),
       ).map((item) => item.id);
       const selected = [...retained, ...newlyEnabled];
-      return { selected, importance_gaps: normalizeGaps(previous.importance_gaps, selected.length) };
+      return { ...previous, selected, importance_gaps: normalizeGaps(previous.importance_gaps, selected.length) };
     });
     setPreviousEligibility(eligibility);
     goToStep(2);
   };
 
   const editConditions = () => {
+    clearRecommendationNotice();
     setRecommendationSnapshot(null);
     setWhatIfBaseline(null);
     setTradeOffBaseline(null);
@@ -683,6 +875,7 @@ function App() {
     goToStep(1);
   };
   const editCriteria = () => {
+    clearRecommendationNotice();
     setRecommendationSnapshot(null);
     setWhatIfBaseline(null);
     setTradeOffBaseline(null);
@@ -700,10 +893,12 @@ function App() {
     };
     setRecommendationSnapshot(baseline);
     setWhatIfBaseline(baseline);
+    handleWhatIfStatus('idle');
     goToStep(4);
   };
 
   const backFromWhatIf = () => {
+    handleWhatIfStatus('idle');
     // 변경 전 추천 결과 그대로 돌아갑니다. 분석을 다시 실행하지 않습니다.
     if (whatIfBaseline) setRecommendationSnapshot(whatIfBaseline);
     goToStep(3);
@@ -711,6 +906,7 @@ function App() {
 
   const applyWhatIf = (updatedResult) => {
     if (!updatedResult?.recommendation_id || !updatedResult?.hard_filters || !updatedResult?.soft_filters) return;
+    handleWhatIfStatus('idle');
     // 새 추천 결과뿐 아니라 입력 조건과 중요도 설정도 함께 동기화합니다.
     setFilters(updatedResult.hard_filters);
     setSoftFilters(updatedResult.soft_filters);
@@ -746,12 +942,56 @@ function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand"><span className="brand-mark">P</span><span>POPCAST</span></div>
-          <nav className="top-nav" aria-label="상단 메뉴"><span className="nav-link is-current">공간 추천</span><span className="nav-link is-muted" title="추후 구현 예정">팝업 현황</span></nav>
-          <span className="demo-pill">MOCK</span>
+          <nav className="top-nav" aria-label="상단 메뉴">
+            <button type="button" className={`nav-link ${activeSection === 'recommendation' ? 'is-current' : ''}`} onClick={openRecommendation}>공간 추천</button>
+            <button type="button" className={`nav-link ${activeSection === 'benchmark' ? 'is-current' : ''}`} onClick={() => { setActiveSection('benchmark'); setBenchmarkPage('overview'); }}>팝업 벤치마크</button>
+            <button type="button" className={`nav-link ${activeSection === 'tutorial' ? 'is-current' : ''}`} aria-current={activeSection === 'tutorial' ? 'page' : undefined} onClick={() => { setActiveSection('tutorial'); window.scrollTo(0, 0); }}>튜토리얼</button>
+          </nav>
+          {activeSection === 'benchmark' && currentStep === 3 && recommendationStatus !== 'idle' && (
+            <button type="button" className="rec-job-nav" onClick={openRecommendation}>
+              {recommendationStatus === 'loading' ? <span className="rec-wait-mini-spin" aria-hidden="true" /> : <Icon name={recommendationStatus === 'ready' ? 'check' : 'arrow'} size={16} />}
+              {recommendationStatus === 'loading' ? '공간 추천 분석 중' : recommendationStatus === 'ready' ? '추천 결과 확인' : '추천 분석 다시 시도'}
+            </button>
+          )}
+          {activeSection === 'benchmark' && currentStep === 4 && whatIfStatus !== 'idle' && (
+            <button type="button" className="rec-job-nav" onClick={() => { openRecommendation(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+              {whatIfStatus === 'loading' ? <span className="rec-wait-mini-spin" aria-hidden="true" /> : <Icon name={whatIfStatus === 'ready' ? 'check' : 'arrow'} size={16} />}
+              {whatIfStatus === 'loading' ? '조건 변경 분석 중' : whatIfStatus === 'ready' ? '분석 결과 확인' : '조건 변경 다시 시도'}
+            </button>
+          )}
         </div>
       </header>
 
-      <main className={`page-content ${currentStep === 3 ? 'page-content-results' : currentStep === 4 ? 'page-content-whatif' : currentStep === 5 ? 'page-content-tradeoff' : ''}`}>
+      {activeSection === 'tutorial' ? (
+        <Suspense fallback={<p role="status">튜토리얼을 불러오고 있어요.</p>}>
+          <TutorialPage onOpenRecommendation={() => { openRecommendation(); window.scrollTo(0, 0); }} />
+        </Suspense>
+      ) : activeSection === 'benchmark' ? (
+        <main className="benchmark-page-content">
+          {benchmarkPage === 'overview' ? (
+            <BenchmarkOverview
+              selectedRegion={benchmarkRegion}
+              onSelectRegion={setBenchmarkRegion}
+              onOpenDistrict={(region) => {
+                if (region === '기타') return;
+                setBenchmarkRegion(region);
+                setBenchmarkPage('district');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          ) : (
+            <BenchmarkDistrict
+              region={benchmarkRegion}
+              onBack={() => { setBenchmarkPage('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            />
+          )}
+        </main>
+      ) : null}
+      {(activeSection === 'recommendation' || (currentStep === 4 && whatIfBaseline)) && (
+      <main key="recommendation-main" hidden={activeSection !== 'recommendation'}
+        style={activeSection !== 'recommendation' ? { display: 'none' } : undefined}
+        inert={activeSection === 'recommendation' && currentStep === 4 && whatIfStatus === 'loading' ? true : undefined}
+        className={`page-content ${currentStep === 3 ? 'page-content-results' : currentStep === 4 ? 'page-content-whatif' : currentStep === 5 ? 'page-content-tradeoff' : ''}`}>
         {currentStep < 3 && (currentStep === 1 ? (
           <div className="hero-heading">
             <span className="hero-eyebrow">데이터 기반 팝업스토어 공간 추천 및 출점 의사결정 지원 시스템</span>
@@ -775,10 +1015,18 @@ function App() {
             softFilters={softFilters}
             setSoftFilters={setSoftFilters}
             onBack={() => goToStep(1)}
-            onNext={() => { setRecommendationSnapshot(null); setWhatIfBaseline(null); setTradeOffBaseline(null); setTradeOffSelection([]); goToStep(3); }}
+            onNext={startRecommendation}
           />
         )}
-        {currentStep === 3 && softFilters && (
+        {currentStep === 3 && softFilters && !recommendationSnapshot && (
+          <RecommendationLoading
+            onBenchmark={openBenchmark}
+            error={recommendationStatus === 'error' ? recommendationError : ''}
+            onRetry={startRecommendation}
+            onEdit={editCriteria}
+          />
+        )}
+        {currentStep === 3 && softFilters && recommendationSnapshot && (
           <RecommendationResults
             filters={filters}
             softFilters={softFilters}
@@ -796,6 +1044,8 @@ function App() {
             baseline={whatIfBaseline}
             onBack={backFromWhatIf}
             onApply={applyWhatIf}
+            onAnalysisStatus={handleWhatIfStatus}
+            isActive={activeSection === 'recommendation'}
           />
         )}
         {currentStep === 5 && tradeOffBaseline && tradeOffSelection.length === 2 && (
@@ -806,6 +1056,29 @@ function App() {
           />
         )}
       </main>
+      )}
+      {activeSection === 'recommendation' && currentStep === 4 && whatIfStatus === 'loading' && (
+        <WhatIfLoadingOverlay onBenchmark={openBenchmark} />
+      )}
+      {activeSection === 'benchmark' && currentStep === 4 && (
+        <RecommendationNotice
+          whatIf
+          status={whatIfStatus}
+          error={whatIfError}
+          dismissed={whatIfNoticeDismissed}
+          onOpen={() => { openRecommendation(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          onDismiss={() => setWhatIfNoticeDismissed(true)}
+        />
+      )}
+      {activeSection === 'benchmark' && currentStep === 3 && (
+        <RecommendationNotice
+          status={recommendationStatus}
+          error={recommendationError}
+          dismissed={noticeDismissed}
+          onOpen={() => { openRecommendation(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          onDismiss={() => setNoticeDismissed(true)}
+        />
+      )}
     </div>
   );
 }
